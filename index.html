@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>e86 スペック再現シミュレーター</title>
+<meta name="claude:search" content="パチンコ機種のスペックを再現したシミュレーター。通常時を1回転ずつ回し、右打ちでは味方と敵のフラグバトルを1入賞ずつ進めて遊べる。大量試行タブでは突破率・継続率・連チャン分布・収支の分布を計算する。暗い画面に赤のアクセントの、パチンコ実機風の遊技シミュレーター。">
+<style>
+  :root {
+    --bg: #0d0f12; --panel: #171a1f; --line: #2a2f37; --text: #e8e6e3; --muted: #8b9098;
+    --red: #d8323c; --red2: #ff5a63; --gold: #e3b341; --blue: #4aa3ff; --green: #3fbf7f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; font-size: 15px; }
+  header { padding: 14px 16px 0; max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0 0 2px; letter-spacing: .04em; }
+  h1 b { color: var(--red2); }
+  .sub { color: var(--muted); font-size: 12px; }
+  nav { display: flex; gap: 4px; margin-top: 12px; border-bottom: 1px solid var(--line); }
+  nav button { background: none; border: 0; color: var(--muted); padding: 10px 14px; font-size: 14px; cursor: pointer;
+    border-bottom: 2px solid transparent; font-family: inherit; }
+  nav button.on { color: var(--text); border-bottom-color: var(--red); }
+  main { max-width: 760px; margin: 0 auto; padding: 14px 16px 40px; }
+  section { display: none; } section.on { display: block; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .stat .k { color: var(--muted); font-size: 11px; }
+  .stat .v { font-size: 17px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .plus { color: var(--green); } .minus { color: var(--red2); }
+  .mode { display: flex; justify-content: space-between; align-items: baseline; }
+  .mode .name { font-size: 16px; font-weight: 700; letter-spacing: .05em; }
+  .mode .name.challenge { color: var(--gold); } .mode .name.op86 { color: var(--red2); }
+  .reels { display: flex; justify-content: center; gap: 10px; margin: 16px 0 10px; }
+  .reel { width: 64px; height: 80px; border-radius: 8px; background: #0a0b0d; border: 1px solid var(--line);
+    display: grid; place-items: center; font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .reel.hit { border-color: var(--red); color: var(--red2); box-shadow: 0 0 16px rgba(216,50,60,.5); }
+  .battle { display: none; margin: 10px 0; }
+  .battle.on { display: block; }
+  .side { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+  .side .lbl { width: 46px; color: var(--muted); font-size: 12px; }
+  .units { display: flex; gap: 6px; }
+  .u { width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--line); display: grid; place-items: center; font-size: 12px; }
+  .u.ally { background: #10314f; color: var(--blue); border-color: #1d4f7c; }
+  .u.enemy { background: #4a1418; color: var(--red2); border-color: #7a222a; }
+  .u.dead { background: transparent; color: #444; border-style: dashed; }
+  .flag { text-align: center; min-height: 26px; font-weight: 700; font-size: 16px; margin-top: 6px; }
+  .flag.attack { color: var(--blue); } .flag.hit { color: var(--red2); } .flag.ichigeki { color: var(--gold); } .flag.none { color: var(--muted); }
+  .msg { text-align: center; min-height: 22px; color: var(--gold); font-weight: 700; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+  button.b { flex: 1; min-width: 100px; padding: 12px 10px; border-radius: 8px; border: 1px solid var(--line);
+    background: #22262d; color: var(--text); font-size: 14px; font-family: inherit; cursor: pointer; }
+  button.b.primary { background: var(--red); border-color: var(--red); color: #fff; font-weight: 700; }
+  button.b:disabled { opacity: .4; cursor: default; }
+  .row { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+  .row label { display: flex; align-items: center; gap: 6px; }
+  input[type=number] { width: 90px; background: #0a0b0d; border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 7px 8px; font-size: 14px; }
+  .log { max-height: 260px; overflow-y: auto; font-size: 13px; line-height: 1.7; }
+  .log div { border-bottom: 1px solid #1f2329; padding: 2px 0; }
+  .log .t { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
+  .log .big { color: var(--gold); }
+  h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; letter-spacing: .05em; }
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  .form input { width: 100%; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td, th { padding: 6px 4px; border-bottom: 1px solid #22262d; text-align: left; font-weight: normal; }
+  th { color: var(--muted); font-size: 12px; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .bars { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+  .bar { display: grid; grid-template-columns: 74px 1fr 56px; align-items: center; gap: 6px; }
+  .bar .track { background: #0a0b0d; height: 14px; border-radius: 3px; overflow: hidden; }
+  .bar .fill { height: 100%; background: var(--red); }
+  .bar .fill.pos { background: var(--green); }
+  .bar .p { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .progress { height: 4px; background: #0a0b0d; border-radius: 2px; overflow: hidden; margin-top: 10px; }
+  .progress div { height: 100%; width: 0; background: var(--red); transition: width .1s; }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.6; }
+  @media (max-width: 520px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .form { grid-template-columns: 1fr; }
+    .reel { width: 56px; height: 70px; font-size: 34px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1><b>e86</b>-エイティシックス- スペック再現シミュレーター</h1>
+  <div class="sub">1/239.1・LT継続約79%・フラグ管理バトルシステム</div>
+  <nav>
+    <button data-tab="play" class="on">遊技</button>
+    <button data-tab="batch">大量試行</button>
+    <button data-tab="spec">スペック</button>
+  </nav>
+</header>
+<main>
+  <!-- 遊技 -->
+  <section id="play" class="on">
+    <div class="stats">
+      <div class="stat"><div class="k">投資</div><div class="v" id="sInvest">0円</div></div>
+      <div class="stat"><div class="k">持ち玉</div><div class="v" id="sBalls">0玉</div></div>
+      <div class="stat"><div class="k">収支</div><div class="v" id="sProfit">0円</div></div>
+      <div class="stat"><div class="k">総回転</div><div class="v" id="sSpins">0</div></div>
+    </div>
+    <div class="panel" style="margin-top:12px">
+      <div class="mode"><span class="name" id="modeName">通常時</span><span class="sub" id="modeSub">左打ち</span></div>
+      <div class="reels" id="reels"><div class="reel">8</div><div class="reel">6</div><div class="reel">1</div></div>
+      <div class="battle" id="battle">
+        <div class="side"><span class="lbl">味方</span><div class="units" id="allies"></div></div>
+        <div class="side"><span class="lbl">敵</span><div class="units" id="enemies"></div></div>
+        <div class="flag" id="flag"></div>
+      </div>
+      <div class="msg" id="msg"></div>
+      <div class="controls" style="margin-top:12px">
+        <button class="b primary" id="btnStep">1回転</button>
+        <button class="b" id="btnAuto">オート</button>
+        <button class="b" id="btnReset">リセット</button>
+      </div>
+      <div class="row">
+        <label>回転率 <input type="number" id="pRate" value="18" step="0.5" min="12.5"> 回/1000円</label>
+        <label>速さ <input type="range" id="pSpeed" min="1" max="5" value="3"></label>
+        <label><input type="checkbox" id="pStop" checked> 初当りでオート停止</label>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>履歴</h2>
+      <div class="row" style="margin:0 0 8px">初当り <b id="sFirst" style="color:var(--text)">0</b> 回・大当り <b id="sHits" style="color:var(--text)">0</b> 回・最大 <b id="sMaxChain" style="color:var(--text)">0</b> 連</div>
+      <div class="log" id="log"></div>
+    </div>
+  </section>
+
+  <!-- 大量試行 -->
+  <section id="batch">
+    <div class="panel">
+      <h2>条件</h2>
+      <div class="form">
+        <label>回転率（回/1000円）<input type="number" id="bRate" value="18" step="0.5" min="12.5"></label>
+        <label>換金（円/玉）<input type="number" id="bYen" value="4" step="0.01"></label>
+        <label>1人あたりの回転数<input type="number" id="bSpins" value="2000" step="100"></label>
+        <label>人数<input type="number" id="bPlayers" value="10000" step="1000"></label>
+        <label>初当りの分析回数<input type="number" id="bHits" value="1000000" step="100000"></label>
+        <label>シード（空欄でランダム）<input type="number" id="bSeed" placeholder="例: 86"></label>
+      </div>
+      <div class="controls" style="margin-top:14px"><button class="b primary" id="btnRun">実行</button></div>
+      <div class="progress"><div id="prog"></div></div>
+    </div>
+    <div id="bOut"></div>
+  </section>
+
+  <!-- スペック -->
+  <section id="spec">
+    <div class="panel"><h2>使っている数値</h2><table id="specTable"></table></div>
+    <div class="panel note">
+      LAST JUDGEの発生率は公表されていないため、成功期待度を約29%とし、突破率約55%・継続率約79%（どちらもLAST JUDGE込み）になるように逆算しています。
+      ラウンド中の実獲得は1500個→約1400個（300個→約280個）としています。バトル中の玉の増減は0としています。
+    </div>
+  </section>
+</main>
+
+<script src="engine.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const fmt = (x) => Math.round(x).toLocaleString('ja-JP');
+  const pct = (x, d = 2) => (x * 100).toFixed(d) + '%';
+  const yen = (x) => (x > 0 ? '+' : '') + fmt(x) + '円';
+
+  // タブ
+  document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x === b));
+    document.querySelectorAll('main section').forEach((s) => s.classList.toggle('on', s.id === b.dataset.tab));
+  }));
+
+  // ================= 遊技 =================
+  const S = E86.SPEC, O = E86.DEFAULT_OPTS;
+  const rng = Math.random;
+  let st;
+  function reset() {
+    st = { mode: 'normal', balls: 0, invest: 0, spins: 0, allies: 5, enemies: 0, chain: 0, maxChain: 0,
+      first: 0, hits: 0, auto: false, log: [] };
+    $('log').innerHTML = '';
+    $('msg').textContent = '';
+    $('flag').textContent = '';
+    setReels([8, 6, 1], false);
+    render();
+  }
+  function log(text, big) {
+    const d = document.createElement('div');
+    d.innerHTML = '<span class="t">' + st.spins + '回転</span>' + text;
+    if (big) d.className = 'big';
+    $('log').prepend(d);
+    while ($('log').children.length > 300) $('log').lastChild.remove();
+  }
+  function setReels(nums, hit) {
+    const r = $('reels').children;
+    for (let i = 0; i < 3; i++) { r[i].textContent = nums[i]; r[i].classList.toggle('hit', hit); }
+  }
+  function units(el, total, alive, cls) {
+    el.innerHTML = '';
+    for (let i = 0; i < total; i++) {
+      const u = document.createElement('div');
+      u.className = 'u ' + (i < alive ? cls : 'dead');
+      u.textContent = i < alive ? (cls === 'ally' ? '◆' : '✕') : '';
+      el.appendChild(u);
+    }
+  }
+  function render() {
+    const names = { normal: ['通常時', '左打ち'], challenge: ['CHALLENGE TO THE BATTLEFRONT', '右打ち・敵5機'], op86: ['Operation86', '右打ち・敵3機'] };
+    $('modeName').textContent = names[st.mode][0];
+    $('modeName').className = 'name ' + st.mode;
+    $('modeSub').textContent = names[st.mode][1] + (st.chain > 0 ? '・' + st.chain + '連中' : '');
+    $('battle').classList.toggle('on', st.mode !== 'normal');
+    if (st.mode !== 'normal') {
+      units($('allies'), S.allies, st.allies, 'ally');
+      units($('enemies'), S.enemies[st.mode], st.enemies, 'enemy');
+    }
+    $('btnStep').textContent = st.mode === 'normal' ? '1回転' : 'JUDGEMENT入賞';
+    $('sInvest').textContent = fmt(st.invest) + '円';
+    $('sBalls').textContent = fmt(st.balls) + '玉';
+    const profit = st.balls * O.exchangeYen - st.invest;
+    $('sProfit').textContent = yen(profit);
+    $('sProfit').className = 'v ' + (profit > 0 ? 'plus' : profit < 0 ? 'minus' : '');
+    $('sSpins').textContent = fmt(st.spins);
+    $('sFirst').textContent = st.first;
+    $('sHits').textContent = st.hits;
+    $('sMaxChain').textContent = st.maxChain;
+  }
+  function rate() { return Math.max(12.5, Number($('pRate').value) || 18); }
+  function randReels() {
+    const a = 1 + Math.floor(rng() * 9), b = 1 + Math.floor(rng() * 9);
+    let c = 1 + Math.floor(rng() * 9);
+    if (a === b && b === c) c = (c % 9) + 1;
+    return [a, b, c];
+  }
+  function award(payout, label) {
+    st.balls += payout * O.roundRetention;
+    st.hits++;
+    st.chain++;
+    st.maxChain = Math.max(st.maxChain, st.chain);
+  }
+  function enterBattle(mode) {
+    st.mode = mode;
+    st.allies = S.allies;
+    st.enemies = S.enemies[mode];
+  }
+  function endChain() {
+    if (st.chain > 0) log('一連終了：' + st.chain + '連');
+    st.chain = 0;
+    st.mode = 'normal';
+  }
+  function densupHit(viaLJ) {
+    const b = E86.drawDensupBonus(rng);
+    award(b.payout);
+    let t = (viaLJ ? 'LAST JUDGE成功！ ' : '敵部隊殲滅！ ') + b.label;
+    if (b.kiriya) {
+      const wins = b.kiriya.filter((k) => k.win);
+      t += ' → キリヤ血戦 ' + wins.length + '勝（' + wins.map((k) => '+' + k.add).join(' ') + '）';
+    }
+    t += ' 計' + fmt(b.payout) + '個';
+    log(t, true);
+    $('msg').textContent = b.kiriya ? 'キリヤ血戦 ' + fmt(b.payout) + '個' : b.label;
+    enterBattle('op86');
+    return true;
+  }
+  // 1ステップ進める。初当りなら true を返す
+  function step() {
+    if (st.mode === 'normal') {
+      const cost = S.ballsPer1000 / rate();
+      while (st.balls < cost) { st.invest += 1000; st.balls += S.ballsPer1000; }
+      st.balls -= cost;
+      st.spins++;
+      $('flag').textContent = '';
+      if (rng() < S.normalProb) {
+        const h = E86.drawHeso(rng);
+        st.first++;
+        award(h.payout);
+        const n = h.id === 'PREMIUM' ? 7 : 1 + Math.floor(rng() * 9);
+        setReels([n, n, n], true);
+        log('初当り！ ' + h.label + ' ' + fmt(h.payout) + '個', true);
+        $('msg').textContent = h.label;
+        if (h.next === 'normal') endChain();
+        else enterBattle(h.next);
+        return true;
+      }
+      setReels(randReels(), false);
+      $('msg').textContent = '';
+      return false;
+    }
+    // バトル：JUDGEMENT入賞1回
+    st.balls += O.densupNetPerEntry;
+    const f = E86.drawFlag(rng);
+    const fl = $('flag');
+    fl.className = 'flag ' + f;
+    $('msg').textContent = '';
+    if (f === 'ichigeki') { fl.textContent = '一撃フラグ！'; st.enemies = 0; }
+    else if (f === 'attack') { fl.textContent = '攻撃フラグ：敵1機撃破'; st.enemies--; }
+    else if (f === 'hit') { fl.textContent = '被弾フラグ：味方1人離脱'; st.allies--; }
+    else fl.textContent = '―';
+    if (st.enemies === 0) { setReels([8, 6, 8], true); densupHit(false); }
+    else if (st.allies === 0) {
+      const mode = st.mode;
+      const lj = E86.lastJudge(rng, mode);
+      if (lj.success) { setReels([8, 6, 8], true); densupHit(true); }
+      else {
+        log(lj.occur ? 'LAST JUDGE失敗' : '味方全滅');
+        $('msg').textContent = lj.occur ? 'LAST JUDGE失敗' : '味方全滅…';
+        endChain();
+      }
+    }
+    return false;
+  }
+  let timer = null;
+  function setAuto(on) {
+    st.auto = on;
+    $('btnAuto').textContent = on ? '停止' : 'オート';
+    $('btnAuto').classList.toggle('primary', on);
+    $('btnStep').disabled = on;
+    clearTimeout(timer);
+    if (on) tick();
+  }
+  function tick() {
+    if (!st.auto) return;
+    const sp = Number($('pSpeed').value);
+    const wasNormal = st.mode === 'normal';
+    const per = sp >= 5 ? (wasNormal ? 50 : 1) : 1;
+    let first = false;
+    for (let i = 0; i < per && !first; i++) {
+      first = step();
+      if (st.mode !== 'normal' && wasNormal) break;
+    }
+    render();
+    if (first && $('pStop').checked) { setAuto(false); return; }
+    const delay = [0, 400, 180, 60, 15, 0][sp];
+    timer = setTimeout(tick, first ? 900 : delay);
+  }
+  $('btnStep').addEventListener('click', () => { step(); render(); });
+  $('btnAuto').addEventListener('click', () => setAuto(!st.auto));
+  $('btnReset').addEventListener('click', () => { setAuto(false); reset(); });
+  reset();
+
+  // ================= 大量試行 =================
+  function bars(rows, opts) {
+    const max = Math.max(...rows.map((r) => r.v), 1e-9);
+    return '<div class="bars">' + rows.map((r) =>
+      '<div class="bar"><span>' + r.k + '</span><div class="track"><div class="fill' + (r.pos ? ' pos' : '') +
+      '" style="width:' + (r.v / max * 100).toFixed(1) + '%"></div></div><span class="p">' + pct(r.v, 1) + '</span></div>').join('') + '</div>';
+  }
+  const later = () => new Promise((r) => setTimeout(r, 0));
+  let running = false;
+  $('btnRun').addEventListener('click', async () => {
+    if (running) return;
+    running = true;
+    $('btnRun').disabled = true;
+    const opts = { spinsPer1000: Math.max(12.5, Number($('bRate').value) || 18), exchangeYen: Number($('bYen').value) || 4 };
+    const HITS = Math.max(1000, Number($('bHits').value) || 1000000);
+    const SPINS = Math.max(100, Number($('bSpins').value) || 2000);
+    const PLAYERS = Math.max(100, Number($('bPlayers').value) || 10000);
+    const r = E86.makeRng($('bSeed').value);
+    const total = HITS + PLAYERS;
+    let done = 0;
+    const prog = () => { $('prog').style.width = (done / total * 100).toFixed(1) + '%'; };
+
+    let pay = 0, chall = 0, chWin = 0, ltRuns = 0, kiriya = 0, kiriyaPay = 0, premium = 0, chainSum = 0;
+    const chain = new Map();
+    let ltBattles = 0, ltWins = 0, chBattles = 0, chWins = 0;
+    const CH = 20000;
+    for (let i = 0; i < HITS; i += CH) {
+      for (let j = i; j < Math.min(HITS, i + CH); j++) {
+        const x = E86.runFirstHit(r, opts);
+        pay += x.payout;
+        if (x.enteredChallenge) { chall++; chBattles++; if (x.challengeWin) { chWin++; chWins++; } }
+        if (x.heso === 'PREMIUM') premium++;
+        const ltB = x.densupHits - (x.challengeWin ? 1 : 0); // Op86中の勝ち数
+        const ltEntered = x.enteredLT;
+        if (ltEntered) { ltBattles += ltB + 1; ltWins += ltB; }
+        kiriya += x.kiriya;
+        for (const p of x.kiriyaPayouts) kiriyaPay += p;
+        chain.set(x.chain, (chain.get(x.chain) || 0) + 1);
+        chainSum += x.chain;
+      }
+      done = Math.min(HITS, i + CH); prog(); await later();
+    }
+    const res = [];
+    let wins = 0, sumYen = 0;
+    const PC = 200;
+    for (let p = 0; p < PLAYERS; p += PC) {
+      for (let q = p; q < Math.min(PLAYERS, p + PC); q++) {
+        const s = E86.runSession(r, SPINS, opts);
+        res.push(s.yen); sumYen += s.yen; if (s.yen > 0) wins++;
+      }
+      done = HITS + Math.min(PLAYERS, p + PC); prog(); await later();
+    }
+    res.sort((a, b) => a - b);
+    const qt = (x) => res[Math.min(res.length - 1, Math.floor(res.length * x))];
+    const th = E86.theory(opts);
+    const avg = sumYen / PLAYERS;
+
+    const chainRows = [];
+    let over = 0;
+    for (const [k, v] of [...chain.entries()].sort((a, b) => a[0] - b[0])) {
+      if (k >= 11) over += v; else chainRows.push({ k: k + '連', v: v / HITS });
+    }
+    chainRows.push({ k: '11連以上', v: over / HITS });
+
+    const step = Math.max(10000, Math.ceil((qt(0.98) - qt(0.02)) / 12 / 10000) * 10000);
+    const lo = Math.floor(qt(0.01) / step) * step;
+    const hist = new Map();
+    for (const y of res) {
+      let b = Math.floor((y - lo) / step);
+      b = Math.max(0, Math.min(14, b));
+      hist.set(b, (hist.get(b) || 0) + 1);
+    }
+    const histRows = [];
+    for (let b = 0; b <= 14; b++) {
+      if (!hist.has(b)) continue;
+      const from = lo + b * step;
+      const lab = b === 0 ? (from + step) / 10000 + '万未満' : (from / 10000).toFixed(0) + '万' + (b === 14 ? '以上' : '〜');
+      histRows.push({ k: lab, v: hist.get(b) / PLAYERS, pos: from >= 0 });
+    }
+
+    $('bOut').innerHTML =
+      '<div class="panel"><h2>スペックの再現度（初当り ' + fmt(HITS) + '回）</h2><table>' +
+      '<tr><th>項目</th><th class="n">公表・理論</th><th class="n">試行結果</th></tr>' +
+      '<tr><td>突破チャレンジ突入率</td><td class="n">54.5%</td><td class="n">' + pct(chall / HITS) + '</td></tr>' +
+      '<tr><td>突破率</td><td class="n">約55%</td><td class="n">' + pct(chWins / Math.max(1, chBattles)) + '</td></tr>' +
+      '<tr><td>Operation86継続率</td><td class="n">約79%</td><td class="n">' + pct(ltWins / Math.max(1, ltBattles)) + '</td></tr>' +
+      '<tr><td>LT直行（全回転）</td><td class="n">0.5%</td><td class="n">' + pct(premium / HITS) + '</td></tr>' +
+      '<tr><td>キリヤ血戦の平均総出玉</td><td class="n">' + fmt(th.kiriyaTotal) + '個</td><td class="n">' + fmt(kiriyaPay / Math.max(1, kiriya)) + '個</td></tr>' +
+      '<tr><td>初当り1回の期待払い出し</td><td class="n">' + fmt(th.vFirst) + '個</td><td class="n">' + fmt(pay / HITS) + '個</td></tr>' +
+      '<tr><td>平均連チャン数（初当り含む）</td><td class="n"></td><td class="n">' + (chainSum / HITS).toFixed(2) + '連</td></tr>' +
+      '<tr><td>等価ボーダー</td><td class="n" colspan="2">' + th.border.toFixed(1) + '回/1000円</td></tr>' +
+      '</table></div>' +
+      '<div class="panel"><h2>連チャン数の分布</h2>' + bars(chainRows) + '</div>' +
+      '<div class="panel"><h2>収支（' + fmt(SPINS) + '回転 × ' + fmt(PLAYERS) + '人・' + opts.spinsPer1000 + '回/1000円）</h2><table>' +
+      '<tr><td>平均収支</td><td class="n ' + (avg >= 0 ? 'plus' : 'minus') + '">' + yen(avg) + '</td></tr>' +
+      '<tr><td>1回転あたりの期待値</td><td class="n">' + (avg / SPINS).toFixed(2) + '円</td></tr>' +
+      '<tr><td>勝率</td><td class="n">' + pct(wins / PLAYERS, 1) + '</td></tr>' +
+      '<tr><td>下位10% / 中央値 / 上位10%</td><td class="n">' + yen(qt(0.1)) + ' / ' + yen(qt(0.5)) + ' / ' + yen(qt(0.9)) + '</td></tr>' +
+      '</table><div style="margin-top:12px">' + bars(histRows) + '</div></div>';
+    $('prog').style.width = '100%';
+    running = false;
+    $('btnRun').disabled = false;
+  });
+
+  // ================= スペック表 =================
+  const D = E86.DERIVED;
+  const rows = [
+    ['通常時大当り確率', '1/239.1'],
+    ['ヘソ振り分け', '4500個→Operation86 0.5% / 300個→突破チャレンジ 54.5% / 300個→通常 45.0%'],
+    ['電チュー振り分け', '1500個 70% / 300個 30%（突破チャレンジ・Operation86共通）'],
+    ['フラグ抽選', 'JUDGEMENT入賞ごと：攻撃 1/3.5・被弾 1/3.5・ハズレ 3/7'],
+    ['一撃フラグ', '攻撃フラグ当選時の1/32（入賞あたり1/112）'],
+    ['味方 / 敵', '味方5人 / 敵5機（突破チャレンジ）・3機（Operation86）'],
+    ['バトル直撃勝率', '突破 ' + pct(D.challenge.direct) + ' / 継続 ' + pct(D.op86.direct)],
+    ['LAST JUDGE', '成功29% / 発生率（逆算）突破 ' + pct(D.challenge.lastJudgeOccur) + '・継続 ' + pct(D.op86.lastJudgeOccur)],
+    ['キリヤ血戦', '1500個当選時の30%。1戦目勝利保証・2戦目以降70%・最大5戦'],
+    ['上乗せ', '1〜4戦目：300個 30% / 1500個 70%。5戦目：4500個 30% / 4800個 70%'],
+    ['スタサポ', '1段目1/2 → 2段目1/10でヘソ直行（約20発に1回・250発で約12.5回転）'],
+  ];
+  $('specTable').innerHTML = rows.map((r) => '<tr><th style="width:30%">' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('');
+})();
+</script>
+</body>
+</html>
