@@ -361,7 +361,8 @@
         const h = E86.drawHeso(rng);
         st.first++;
         award(h.payout);
-        const n = h.id === 'PREMIUM' ? 7 : 1 + Math.floor(rng() * 9);
+        const pool = h.id === 'PREMIUM' ? [7] : h.next === 'normal' ? [1, 2, 4, 5, 6, 8, 9] : [1, 2, 3, 4, 5, 6, 7, 8, 9]; // 通常行きは3・7で揃わない
+        const n = pool[Math.floor(rng() * pool.length)];
         setReels([n, n, n], true);
         log('初当り！ ' + h.label + ' ' + fmt(h.payout) + '個', true);
         $('msg').textContent = h.label;
