@@ -119,6 +119,16 @@
   .cutin.kintro .band .sub2, .cutin.kfull .band .sub2, .cutin.ichigeki .band .sub2 { transform: none; }
   .cutin .tbox { transform: skewY(6deg); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .cutin .tbox .txt, .cutin .tbox .sub2 { transform: none; }
+  .movie { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.88); display: none; align-items: center; justify-content: center; padding: 16px; }
+  .movie.on { display: flex; }
+  .movie .box { width: min(760px, 100%); }
+  .movie .h { color: var(--gold); font-weight: 800; font-size: 18px; text-align: center; margin-bottom: 10px; letter-spacing: .06em; }
+  .movie .frame { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 2px var(--gold); }
+  .movie iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .movie .row2 { display: flex; gap: 8px; margin-top: 12px; }
+  .movie .row2 a, .movie .row2 button { flex: 1; min-height: 44px; display: grid; place-items: center; border-radius: 8px; font-size: 14px; font-family: inherit;
+    border: 1px solid var(--line); background: #22262d; color: var(--text); text-decoration: none; cursor: pointer; }
+  .movie .row2 button { background: var(--red); border-color: var(--red); color: #fff; font-weight: 700; }
   .ktotal { text-align: center; margin-top: 8px; font-size: 13px; color: var(--muted); }
   .ktotal b { color: var(--gold); font-size: 16px; }
   .mode .name.kiriya { color: var(--gold); }
@@ -250,6 +260,16 @@
   </section>
 </main>
 
+<div class="movie" id="movie" role="dialog" aria-label="キリヤ血戦 完全撃破">
+  <div class="box">
+    <div class="h">キリヤ血戦 完全撃破！</div>
+    <div class="frame" id="movieFrame"></div>
+    <div class="row2">
+      <a id="movieLink" href="https://youtu.be/dfOsUNxc2Xg" target="_blank" rel="noopener">YouTubeで見る</a>
+      <button id="movieClose">閉じる</button>
+    </div>
+  </div>
+</div>
 <script src="engine.js"></script>
 <script>
 (function () {
@@ -438,7 +458,10 @@
       log('キリヤ血戦 ' + k.n + '戦目：勝利 +' + fmt(k.add) + '個', true);
       $('msg').textContent = k.n + '戦目 勝利！ +' + fmt(k.add) + '個';
       if (cutinsOn()) {
-        if (k.n === S.kiriyaMaxBattles) cutin('kfull', 'shinigami', '完全撃破', '+' + fmt(k.add) + '個　合計 ' + fmt(st.ktotal) + '個');
+        if (k.n === S.kiriyaMaxBattles) {
+          cutin('kfull', 'shinigami', '完全撃破', '+' + fmt(k.add) + '個　合計 ' + fmt(st.ktotal) + '個');
+          setTimeout(openMovie, 1600);
+        }
         else cutin('kwin', 'shinigami', '勝利！', k.n + '戦目　+' + fmt(k.add) + '個');
       }
     } else {
@@ -520,6 +543,24 @@
     }
     return false;
   }
+  // キリヤ血戦完走時の動画（YouTube公式の埋め込みプレーヤー）
+  const MOVIE_ID = 'dfOsUNxc2Xg';
+  let movieResume = false;
+  function openMovie() {
+    movieResume = st.auto;
+    if (st.auto) setAuto(false);
+    $('movieFrame').innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + MOVIE_ID +
+      '?autoplay=1&playsinline=1&rel=0" title="キリヤ血戦 完全撃破" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+    $('movie').classList.add('on');
+  }
+  function closeMovie() {
+    $('movie').classList.remove('on');
+    $('movieFrame').innerHTML = '';
+    if (movieResume) setAuto(true);
+  }
+  $('movieClose').addEventListener('click', closeMovie);
+  $('movie').addEventListener('click', (e) => { if (e.target === $('movie')) closeMovie(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('movie').classList.contains('on')) closeMovie(); });
   let cutTimer = null;
   function cutin(type, key, text, sub) {
     const c = $('cutin'), band = c.querySelector('.band'), panel = $('playPanel');
