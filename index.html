@@ -685,18 +685,27 @@
     el.textContent = n;
     if (cls) el.classList.add(cls);
   }
+  // 図柄法則：3揃いはRUSH（突破チャレンジ）以上、7テンパイはRUSH確定、8・6テンパイはチャンス
+  const CHANCE = (n) => (n === 8 || n === 6);
+  function pickW(pool, w) {
+    const tot = pool.reduce((s, n) => s + w(n), 0);
+    let r = rng() * tot;
+    for (const n of pool) { r -= w(n); if (r < 0) return n; }
+    return pool[pool.length - 1];
+  }
   function finalReels(item) {
     if (item.hit) {
       const h = item.hit;
       const pool = h.id === 'PREMIUM' ? [7] : h.next === 'normal' ? [1, 2, 4, 5, 6, 8, 9] : [1, 2, 3, 4, 5, 6, 7, 8, 9]; // 通常行きは3・7で揃わない
-      const n = pool[Math.floor(rng() * pool.length)];
+      const n = pickW(pool, (x) => (CHANCE(x) ? 3 : 1));
       return [n, n, n];
     }
-    const L = 1 + Math.floor(rng() * 9);
     if (item.plan.reach) {
+      const L = pickW([1, 2, 3, 4, 5, 6, 8, 9], (x) => (CHANCE(x) ? 0.5 : 1)); // 7はテンパイさせない
       const M = rng() < 0.5 ? (L % 9) + 1 : ((L + 7) % 9) + 1; // 1つ前後にずれてハズレ
       return [L, M, L];
     }
+    const L = 1 + Math.floor(rng() * 9);
     let R = 1 + Math.floor(rng() * 9);
     if (R === L) R = (R % 9) + 1;
     return [L, 1 + Math.floor(rng() * 9), R];
