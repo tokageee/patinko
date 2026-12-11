@@ -210,8 +210,14 @@
   @keyframes gspin { to { transform: rotate(360deg); } }
   @keyframes gshake { 0% { transform: translate(2px, -1px); } 25% { transform: translate(-2px, 2px); } 50% { transform: translate(2px, 1px); } 75% { transform: translate(-1px, -2px); } 100% { transform: translate(1px, 1px); } }
   @media (prefers-reduced-motion: reduce) { .panel.gshake, .gearfx svg { animation: none; } }
-  .myrow { margin-top: 8px; font-size: 12px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+  .myrow { display: none; margin-top: 8px; font-size: 12px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
   .myrow b { color: var(--text); font-size: 13px; }
+  .myrow.near, .myrow.done { display: block; }
+  .cnotice { display: none; margin: 8px auto 0; width: fit-content; padding: 5px 14px; border-radius: 999px; font-size: 13px; font-weight: 800; letter-spacing: .06em;
+    color: #1a1205; background: linear-gradient(90deg, #c8961e, #ffe27a, #c8961e); box-shadow: 0 0 14px rgba(255,210,80,.6); animation: cpulse 1.2s ease-in-out infinite; }
+  .cnotice b { font-size: 17px; font-variant-numeric: tabular-nums; }
+  .cnotice.on { display: block; }
+  @keyframes cpulse { 50% { box-shadow: 0 0 26px rgba(255,210,80,.95); } }
   .myrow.near { color: #ffd34d; } .myrow.near b { color: #ffd34d; }
   .myrow.done { color: var(--red2); } .myrow.done b { color: var(--red2); }
   .demo summary { cursor: pointer; color: var(--muted); font-size: 14px; font-weight: 600; min-height: 28px; }
@@ -284,6 +290,7 @@
       <div class="rflash" id="rflash"><span>レギンレイヴフラッシュ</span></div>
       <div class="gearfx" id="gearfx"><svg viewBox="-50 -50 100 100"><g fill="#f3c64b" stroke="#8a5b06" stroke-width="2"><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(0)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(45)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(90)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(135)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(180)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(225)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(270)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(315)"/><circle r="34"/></g><circle r="12" fill="#1a1205"/></svg><b>ギアバイブ</b></div>
       <div class="mode"><span class="name" id="modeName">通常時</span><span class="sub" id="modeSub">左打ち</span></div>
+      <div class="cnotice" id="cNotice">COMPLETE まで あと <b id="cLeft">5,000</b> 発</div>
       <div class="counter">回転数<b id="sCur">0</b></div>
       <div class="banner" id="banner"></div>
       <div class="reels" id="reels"><div class="reel">8</div><div class="reel">6</div><div class="reel">1</div></div>
@@ -482,6 +489,10 @@
     $('sLeft').textContent = st.complete ? '作動済み' : fmt(Math.max(0, COMPLETE - my));
     $('myRow').classList.toggle('near', !st.complete && my >= NEAR);
     $('myRow').classList.toggle('done', st.complete);
+    const near = !st.complete && my >= NEAR;
+    if (near && !st.nearShown) { st.nearShown = true; log('コンプリートまで残り' + fmt(COMPLETE - my) + '発', true); }
+    $('cNotice').classList.toggle('on', near);
+    $('cLeft').textContent = fmt(Math.max(0, Math.ceil(COMPLETE - my)));
     $('btnStep').disabled = st.complete || st.auto;
     $('btnAuto').disabled = st.complete;
     $('sInvest').textContent = fmt(st.invest) + '円';
@@ -1344,7 +1355,7 @@
     ['LAST JUDGE', '成功29% / 発生率（逆算）突破 ' + pct(D.challenge.lastJudgeOccur) + '・継続 ' + pct(D.op86.lastJudgeOccur)],
     ['キリヤ血戦', '1500個当選時の30%。1戦目勝利保証・2戦目以降70%・最大5戦'],
     ['上乗せ', '1〜4戦目：300個 30% / 1500個 70%。5戦目：4500個 30% / 4800個 70%'],
-    ['コンプリート機能', 'MY（最も凹んだ所からの最大差玉）95,000発で打ち止め。90,000発から「間近」表示'],
+    ['コンプリート機能', 'MY（最も凹んだ所からの最大差玉）95,000発で打ち止め。残り5,000発から液晶に残り発数を表示'],
     ['スタサポ', '1段目1/2 → 2段目1/10でヘソ直行（約20発に1回・250発で約12.5回転）'],
     ['リーチ', 'ハズレ時のリーチ率は約1.2%（リーチ全体の信頼度は約26%）'],
     ['リーチ信頼度', 'ノーマル0.01%・忘れません9.8%・シナリオ50.3%・バトル40%（推定）・クライマックス71.5%・全回転100%'],
