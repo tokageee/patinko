@@ -74,15 +74,17 @@ if (cum) console.log('  16連以上: ' + pct(cum / HITS));
 // 収支
 console.log('\n--- 収支: ' + n0(SPINS) + '回転 × ' + n0(PLAYERS) + '人（' + opts.spinsPer1000 + '回転/1000円、換金' + opts.exchangeYen + '円） ---');
 const results = [];
-let win = 0;
+let win = 0, comp = 0;
 for (let p = 0; p < PLAYERS; p++) {
   const s = E86.runSession(rng, SPINS, opts);
   results.push(s.yen);
   if (s.yen > 0) win++;
+  if (s.completed) comp++;
 }
 results.sort((a, b) => a - b);
 const avg = results.reduce((a, b) => a + b, 0) / PLAYERS;
 const q = (x) => results[Math.min(PLAYERS - 1, Math.floor(PLAYERS * x))];
 console.log('平均収支: ' + n0(avg) + '円（1回転あたり ' + (avg / SPINS).toFixed(2) + '円）');
 console.log('勝率: ' + pct(win / PLAYERS));
+console.log('コンプリート（MY95,000発）到達: ' + pct(comp / PLAYERS));
 console.log('下位10% ' + n0(q(0.1)) + '円 / 中央値 ' + n0(q(0.5)) + '円 / 上位10% ' + n0(q(0.9)) + '円');

@@ -57,6 +57,7 @@
     roundRetention: 1400 / 1500, // ラウンド中の実獲得率（1500→約1400、300→約280）
     densupNetPerEntry: 0, // バトル中のJUDGEMENT1入賞あたりの差玉（打ち出し−賞球、マイナス＝減る）
     exchangeYen: 4,       // 換金時の1玉あたり円
+    complete: 95000,      // コンプリート機能：MY（最も凹んだ所からの最大差玉）がこの値で打ち止め。0で無効
   };
 
   // バトル（敵 e・味方 m）でLAST JUDGEなしに勝つ確率
@@ -193,19 +194,26 @@
   function runSession(rng, spins, opts) {
     opts = Object.assign({}, DEFAULT_OPTS, opts || {});
     const costPerSpin = SPEC.ballsPer1000 / opts.spinsPer1000;
-    let balls = 0, firstHits = 0, payout = 0, maxBalls = 0, minBalls = 0;
+    let balls = 0, firstHits = 0, payout = 0, maxBalls = 0, minBalls = 0, completed = false, played = 0;
     for (let s = 0; s < spins; s++) {
+      played++;
       balls -= costPerSpin;
+      if (balls < minBalls) minBalls = balls;
       if (rng() < SPEC.normalProb) {
         const r = runFirstHit(rng, opts);
         firstHits++;
         payout += r.payout;
         balls += r.net;
+        // コンプリート：一連の途中で上限に達した場合は、上限を超えた分は出ない
+        if (opts.complete && balls - minBalls >= opts.complete) {
+          balls = minBalls + opts.complete;
+          completed = true;
+        }
       }
       if (balls > maxBalls) maxBalls = balls;
-      if (balls < minBalls) minBalls = balls;
+      if (completed) break;
     }
-    return { balls, firstHits, payout, maxBalls, minBalls, yen: balls * opts.exchangeYen };
+    return { balls, firstHits, payout, maxBalls, minBalls, completed, played, yen: balls * opts.exchangeYen };
   }
 
   // ヘソ入賞率（1発あたり）: スタサポ分 + 釘分

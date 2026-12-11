@@ -210,6 +210,10 @@
   @keyframes gspin { to { transform: rotate(360deg); } }
   @keyframes gshake { 0% { transform: translate(2px, -1px); } 25% { transform: translate(-2px, 2px); } 50% { transform: translate(2px, 1px); } 75% { transform: translate(-1px, -2px); } 100% { transform: translate(1px, 1px); } }
   @media (prefers-reduced-motion: reduce) { .panel.gshake, .gearfx svg { animation: none; } }
+  .myrow { margin-top: 8px; font-size: 12px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+  .myrow b { color: var(--text); font-size: 13px; }
+  .myrow.near { color: #ffd34d; } .myrow.near b { color: #ffd34d; }
+  .myrow.done { color: var(--red2); } .myrow.done b { color: var(--red2); }
   .demo summary { cursor: pointer; color: var(--muted); font-size: 14px; font-weight: 600; min-height: 28px; }
   .demos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
   .demos button { min-height: 44px; border-radius: 8px; border: 1px solid var(--line); background: #22262d; color: var(--text); font-family: inherit; font-size: 13px; cursor: pointer; }
@@ -273,6 +277,7 @@
       <div class="stat"><div class="k">収支</div><div class="v" id="sProfit">0円</div></div>
       <div class="stat"><div class="k">総回転</div><div class="v" id="sSpins">0</div></div>
     </div>
+    <div class="myrow" id="myRow">差玉 <b id="sDiff">0</b>　MY <b id="sMy">0</b>　コンプリートまで <b id="sLeft">95,000</b></div>
     <div class="panel play" id="playPanel" style="margin-top:12px">
       <div class="bgs" id="bgs"><div data-bg="rep"></div><div data-bg="fed"></div><div data-bg="night"></div></div>
       <div class="cutin" id="cutin"><div class="band"></div></div>
@@ -359,6 +364,14 @@
   </section>
 </main>
 
+<div class="movie" id="complete" role="dialog" aria-label="コンプリート">
+  <div class="box" style="text-align:center">
+    <div class="h" style="font-size:26px">COMPLETE</div>
+    <p style="color:var(--text);line-height:1.8;margin:6px 0 14px">MY（差玉の最大）が95,000発に達したため、<br>本日の遊技は終了しました。</p>
+    <div class="note" id="completeInfo" style="margin-bottom:14px"></div>
+    <div class="row2"><button id="completeReset">閉店・リセット</button><a id="completeClose" href="#" role="button">結果を見る</a></div>
+  </div>
+</div>
 <div class="movie" id="movie" role="dialog" aria-label="キリヤ血戦 完全撃破">
   <div class="box">
     <div class="h">キリヤ血戦 完全撃破！</div>
@@ -429,7 +442,7 @@
     ff = false;
     spinTimers.forEach((t) => clearInterval(t));
     $('reels').querySelectorAll('.reel').forEach((r) => r.classList.remove('spin', 'tenpai'));
-    st = { rushPay: 0, rush: false, maxRush: 0, cur: 0, kn: 0, kres: [], ktotal: 0, kiriyaShow: false, mode: 'normal', balls: 0, invest: 0, spins: 0, allies: 5, enemies: 0, chain: 0, maxChain: 0,
+    st = { diff: 0, diffMin: 0, complete: false, rushPay: 0, rush: false, maxRush: 0, cur: 0, kn: 0, kres: [], ktotal: 0, kiriyaShow: false, mode: 'normal', balls: 0, invest: 0, spins: 0, allies: 5, enemies: 0, chain: 0, maxChain: 0,
       first: 0, hits: 0, auto: false, log: [], queue: [], busy: false };
     gen++;
     for (let i = 0; i < 4; i++) st.queue.push(newItem());
@@ -463,6 +476,14 @@
     }
   }
   function renderStats() {
+    const my = st.diff - st.diffMin;
+    $('sDiff').textContent = (st.diff > 0 ? '+' : '') + fmt(st.diff);
+    $('sMy').textContent = fmt(my);
+    $('sLeft').textContent = st.complete ? '作動済み' : fmt(Math.max(0, COMPLETE - my));
+    $('myRow').classList.toggle('near', !st.complete && my >= NEAR);
+    $('myRow').classList.toggle('done', st.complete);
+    $('btnStep').disabled = st.complete || st.auto;
+    $('btnAuto').disabled = st.complete;
     $('sInvest').textContent = fmt(st.invest) + '円';
     $('sBalls').textContent = fmt(st.balls) + '玉';
     const profit = st.balls * O.exchangeYen - st.invest;
@@ -531,12 +552,32 @@
     if (a === b && b === c) c = (c % 9) + 1;
     return [a, b, c];
   }
+  // 差玉とMY（最も凹んだ所からの最大差玉）。MYが95,000発でコンプリート
+  const COMPLETE = 95000, NEAR = 90000;
+  function addBalls(n) {
+    let add = n;
+    if (n > 0 && st.diff + n - st.diffMin >= COMPLETE) add = st.diffMin + COMPLETE - st.diff; // 上限を超えた分は出ない
+    st.balls += add;
+    st.diff += add;
+    if (st.diff < st.diffMin) st.diffMin = st.diff;
+    if (!st.complete && st.diff - st.diffMin >= COMPLETE) triggerComplete();
+  }
+  function triggerComplete() {
+    st.complete = true;
+    setAuto(false);
+    fastForward();
+    log('コンプリート機能作動：MY ' + fmt(COMPLETE) + '発で遊技終了', true);
+    $('completeInfo').textContent = '総回転 ' + fmt(st.spins) + '・初当り ' + st.first + '回・大当り ' + st.hits + '回・収支 ' + yen(st.balls * O.exchangeYen - st.invest);
+    setTimeout(() => $('complete').classList.add('on'), 600);
+  }
+  $('completeReset').addEventListener('click', () => { $('complete').classList.remove('on'); reset(); });
+  $('completeClose').addEventListener('click', (e) => { e.preventDefault(); $('complete').classList.remove('on'); });
   function award(payout, label) {
     st.rushPay += payout;
-    st.balls += payout * O.roundRetention;
     st.hits++;
     st.chain++;
     st.maxChain = Math.max(st.maxChain, st.chain);
+    addBalls(payout * O.roundRetention);
   }
   function enterBattle(mode) {
     st.rush = true;
@@ -586,7 +627,7 @@
     st.kres.push(k);
     $('flag').textContent = '';
     if (k.win) {
-      st.balls += k.add * O.roundRetention;
+      addBalls(k.add * O.roundRetention);
       st.ktotal += k.add;
       st.rushPay += k.add;
       log('キリヤ血戦 ' + k.n + '戦目：勝利 +' + fmt(k.add) + '個', true);
@@ -967,6 +1008,7 @@
     const cost = S.ballsPer1000 / rate();
     while (st.balls < cost) { st.invest += 1000; st.balls += S.ballsPer1000; }
     st.balls -= cost;
+    st.diff -= cost; if (st.diff < st.diffMin) st.diffMin = st.diff;
     st.spins++;
     st.cur++;
     st.stage = Math.floor(st.spins / 100) % 2;
@@ -1021,6 +1063,7 @@
     ['先バレ レーナ 青 ハズレ', null, { reach: 'battle', hold: 'white' }, { mode: 'lena', pat: 'blue' }],
     ['先バレ 86MODE ハズレ', null, { reach: 'scenario', hold: 'white' }, { mode: 'm86', pat: 'flash' }],
     ['ギアバイブ 当り', '86A', { reach: 'battle', hold: 'white' }, 'gear'],
+    ['MYを94,000にする（コンプリート確認用）', null, null, 'my'],
     ['フレデリカ プレミアム（保留に仕込む）', '86A', { reach: 'climax', via: 'scenario', hold: 'white' }, 'fred'],
   ];
   $('demos').innerHTML = DEMOS.map((d, i) => '<button data-i="' + i + '">' + d[0] + '</button>').join('');
@@ -1028,6 +1071,12 @@
     const b = e.target.closest('button');
     if (!b || st.busy || st.auto || st.mode !== 'normal') return;
     const [, hitId, ov, rf] = DEMOS[Number(b.dataset.i)];
+    if (rf === 'my') {
+      st.diffMin = st.diff - 94000;
+      log('デモ：MYを94,000に設定');
+      renderStats();
+      return;
+    }
     if (rf === 'fred') {
       const hit = S.heso.find((h) => h.id === hitId);
       const plan = Object.assign({ hit, reach: null, hold: 'white', yokoku: [], ichigeki: false, heroine: false, via: null }, ov, { hit });
@@ -1046,11 +1095,12 @@
   });
   // 1ステップ進める。初当りなら true を返す
   async function step() {
+    if (st.complete) return false;
     if (st.mode === 'normal') return normalSpin();
     if (st.mode === 'kiriya') { kiriyaStep(); return false; }
     // バトル：JUDGEMENT入賞1回
     st.kiriyaShow = false;
-    st.balls += O.densupNetPerEntry;
+    addBalls(O.densupNetPerEntry);
     const f = E86.drawFlag(rng);
     const fl = $('flag');
     fl.className = 'flag ' + f;
@@ -1219,12 +1269,12 @@
       done = Math.min(HITS, i + CH); prog(); await later();
     }
     const res = [];
-    let wins = 0, sumYen = 0;
+    let wins = 0, sumYen = 0, comps = 0;
     const PC = 200;
     for (let p = 0; p < PLAYERS; p += PC) {
       for (let q = p; q < Math.min(PLAYERS, p + PC); q++) {
         const s = E86.runSession(r, SPINS, opts);
-        res.push(s.yen); sumYen += s.yen; if (s.yen > 0) wins++;
+        res.push(s.yen); sumYen += s.yen; if (s.yen > 0) wins++; if (s.completed) comps++;
       }
       done = HITS + Math.min(PLAYERS, p + PC); prog(); await later();
     }
@@ -1273,6 +1323,7 @@
       '<tr><td>平均収支</td><td class="n ' + (avg >= 0 ? 'plus' : 'minus') + '">' + yen(avg) + '</td></tr>' +
       '<tr><td>1回転あたりの期待値</td><td class="n">' + (avg / SPINS).toFixed(2) + '円</td></tr>' +
       '<tr><td>勝率</td><td class="n">' + pct(wins / PLAYERS, 1) + '</td></tr>' +
+      '<tr><td>コンプリート（MY95,000発）到達</td><td class="n">' + pct(comps / PLAYERS, 2) + '</td></tr>' +
       '<tr><td>下位10% / 中央値 / 上位10%</td><td class="n">' + yen(qt(0.1)) + ' / ' + yen(qt(0.5)) + ' / ' + yen(qt(0.9)) + '</td></tr>' +
       '</table><div style="margin-top:12px">' + bars(histRows) + '</div></div>';
     $('prog').style.width = '100%';
@@ -1293,6 +1344,7 @@
     ['LAST JUDGE', '成功29% / 発生率（逆算）突破 ' + pct(D.challenge.lastJudgeOccur) + '・継続 ' + pct(D.op86.lastJudgeOccur)],
     ['キリヤ血戦', '1500個当選時の30%。1戦目勝利保証・2戦目以降70%・最大5戦'],
     ['上乗せ', '1〜4戦目：300個 30% / 1500個 70%。5戦目：4500個 30% / 4800個 70%'],
+    ['コンプリート機能', 'MY（最も凹んだ所からの最大差玉）95,000発で打ち止め。90,000発から「間近」表示'],
     ['スタサポ', '1段目1/2 → 2段目1/10でヘソ直行（約20発に1回・250発で約12.5回転）'],
     ['リーチ', 'ハズレ時のリーチ率は約1.2%（リーチ全体の信頼度は約26%）'],
     ['リーチ信頼度', 'ノーマル0.01%・忘れません9.8%・シナリオ50.3%・バトル40%（推定）・クライマックス71.5%・全回転100%'],
