@@ -94,6 +94,31 @@
   .ks.win { border-color: var(--gold); color: var(--gold); background: rgba(227,179,65,.08); }
   .ks.lose { border-color: #7a222a; color: var(--red2); }
   .ks.now { border-color: var(--text); color: var(--text); }
+  .vs { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: 8px; margin: 6px 0 12px; }
+  .vs .f { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; }
+  .vs .f .pic { width: 100%; max-width: 130px; aspect-ratio: 1; border-radius: 12px; background: #f3efe6; overflow: hidden; display: grid; place-items: center; }
+  .vs .f .pic img, .vs .f .pic .ph { width: 92%; height: 92%; object-fit: contain; }
+  .vs .f.me .pic { box-shadow: 0 0 0 3px var(--gold); } .vs .f.me { color: var(--gold); }
+  .vs .f.foe .pic { box-shadow: 0 0 0 3px #8e2bd1; } .vs .f.foe { color: #c58bf0; }
+  .vs .f.down .pic { filter: grayscale(1); opacity: .35; }
+  .vs .mid { text-align: center; }
+  .vs .mid b { display: block; font-size: 34px; font-weight: 900; font-style: italic; color: var(--red2); line-height: 1; }
+  .vs .mid span { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .vs .mid .odds { display: block; margin-top: 4px; color: var(--text); font-weight: 700; }
+  .cutin.kwin .band { background: linear-gradient(90deg, #4a3205, #c8961e 50%, #4a3205); animation: inL .5s ease-out; }
+  .cutin.klose .band { background: linear-gradient(90deg, #1d0730, #6b1fa3 50%, #1d0730); animation: inR .5s ease-out; }
+  .cutin.kintro, .cutin.kfull { background: #000; animation: flash 1.4s; }
+  .cutin.kintro .band, .cutin.kfull .band { top: 46%; height: 220px; flex-direction: column; gap: 6px; transform: translateY(-50%); background: none; animation: zoom .6s ease-out; }
+  .cutin.kintro .band img, .cutin.kintro .band .ph, .cutin.kfull .band img, .cutin.kfull .band .ph { width: 150px; height: 150px; transform: none; }
+  .cutin.kintro .band img, .cutin.kintro .band .ph { box-shadow: 0 0 0 3px #8e2bd1, 0 0 40px rgba(142,43,209,.8); }
+  .cutin.kfull .band img, .cutin.kfull .band .ph { box-shadow: 0 0 0 3px var(--gold), 0 0 40px rgba(227,179,65,.8); }
+  .cutin.kintro .band .txt, .cutin.kfull .band .txt { transform: none; font-size: 44px; }
+  .cutin.kintro .band .txt { color: #d6a6ff; text-shadow: 0 0 18px rgba(142,43,209,.9); }
+  .cutin.kfull .band .txt { color: var(--gold); text-shadow: 0 0 18px rgba(255,90,99,.9); }
+  .cutin .band .sub2 { color: #fff; font-size: 15px; font-weight: 700; letter-spacing: .08em; transform: skewY(6deg); }
+  .cutin.kintro .band .sub2, .cutin.kfull .band .sub2, .cutin.ichigeki .band .sub2 { transform: none; }
+  .cutin .tbox { transform: skewY(6deg); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .cutin .tbox .txt, .cutin .tbox .sub2 { transform: none; }
   .ktotal { text-align: center; margin-top: 8px; font-size: 13px; color: var(--muted); }
   .ktotal b { color: var(--gold); font-size: 16px; }
   .mode .name.kiriya { color: var(--gold); }
@@ -165,6 +190,11 @@
         <div class="flag" id="flag"></div>
       </div>
       <div class="kbox" id="kiriya">
+        <div class="vs">
+          <div class="f me" id="vsMe"><div class="pic" id="vsMePic"></div>死神</div>
+          <div class="mid"><b>VS</b><span id="vsRound">1戦目</span><span class="odds" id="vsOdds">勝利保証</span></div>
+          <div class="f foe" id="vsFoe"><div class="pic" id="vsFoePic"></div>キリヤ</div>
+        </div>
         <div class="kslots" id="kslots"></div>
         <div class="ktotal">1500BONUS＋上乗せ　合計 <b id="ktotal">0</b> 個</div>
       </div>
@@ -242,6 +272,7 @@
     man: { src: 'img/tank_man.png', alt: '戦車（男）' },
     woman: { src: 'img/tank_woman.png', alt: '戦車（女）' },
     tank: { src: 'img/tank.png', alt: '敵戦車' },
+    kiriya: { src: 'img/kiriya.png', alt: 'キリヤ' },
   };
   // 画像。読み込めなければ文字の代役に差し替える
   function pic(key, cls) {
@@ -254,6 +285,8 @@
   $('cornerL').replaceWith(pic('shinigami', 'corner l'));
   $('cornerR').replaceWith(pic('operator', 'corner r'));
   // 味方の並び（左→右）。被弾は右端から離脱、攻撃は右端のキャラが行う
+  $('vsMePic').appendChild(pic('shinigami'));
+   $('vsFoePic').appendChild(pic('kiriya'));
   const ALLY_ORDER = ['shinigami', 'man', 'woman', 'man', 'woman'];
 
   // ================= 遊技 =================
@@ -298,6 +331,9 @@
     $('modeSub').textContent = names[st.mode][1] + (st.chain > 0 ? '・' + st.chain + '連中' : '');
     $('battle').classList.toggle('on', st.mode === 'challenge' || st.mode === 'op86');
     $('kiriya').classList.toggle('on', st.mode === 'kiriya' || st.kiriyaShow);
+    const kv = st.mode === 'kiriya';
+    $('reels').style.display = kv ? 'none' : '';
+    document.querySelector('.counter').style.display = kv ? 'none' : '';
     if (st.mode === 'kiriya' || st.kiriyaShow) renderKiriya();
     if (st.mode === 'challenge' || st.mode === 'op86') {
       units($('allies'), S.allies, st.allies, 'ally');
@@ -325,6 +361,13 @@
       else slots.push('<div class="ks">' + n + '戦目<b>―</b></div>');
     }
     $('kslots').innerHTML = slots.join('');
+    const last = st.kres[st.kres.length - 1];
+    const ended = st.mode !== 'kiriya';
+    const next = Math.min(st.kn + 1, S.kiriyaMaxBattles);
+    $('vsRound').textContent = ended ? (last && last.win ? '完全撃破' : st.kn + '戦目で終了') : next + '戦目';
+    $('vsOdds').textContent = ended ? '合計 ' + fmt(st.ktotal) + '個' : next === 1 ? '勝利保証' : '勝率70%';
+    $('vsMe').classList.toggle('down', !!(ended && last && !last.win));
+    $('vsFoe').classList.toggle('down', !!(ended && last && last.win));
     $('ktotal').textContent = fmt(st.ktotal);
   }
   function rate() { return Math.max(12.5, Number($('pRate').value) || 18); }
@@ -371,6 +414,11 @@
     if (b.kiriyaStart) {
       st.mode = 'kiriya'; st.kn = 0; st.kres = []; st.ktotal = b.payout; st.kiriyaShow = false;
       $('msg').textContent = 'キリヤ血戦突入！';
+      if (cutinsOn()) {
+        const busy = $('cutin').classList.contains('on');
+        setTimeout(() => cutin('kintro', 'kiriya', 'キリヤ血戦', '上乗せ特化・最大5戦'), busy ? 900 : 0);
+      }
+      st.lastFlag = 'kiriya';
     } else {
       $('msg').textContent = b.label;
       enterBattle('op86');
@@ -389,10 +437,16 @@
       st.rushPay += k.add;
       log('キリヤ血戦 ' + k.n + '戦目：勝利 +' + fmt(k.add) + '個', true);
       $('msg').textContent = k.n + '戦目 勝利！ +' + fmt(k.add) + '個';
+      if (cutinsOn()) {
+        if (k.n === S.kiriyaMaxBattles) cutin('kfull', 'shinigami', '完全撃破', '+' + fmt(k.add) + '個　合計 ' + fmt(st.ktotal) + '個');
+        else cutin('kwin', 'shinigami', '勝利！', k.n + '戦目　+' + fmt(k.add) + '個');
+      }
     } else {
       log('キリヤ血戦 ' + k.n + '戦目：敗北');
       $('msg').textContent = k.n + '戦目 敗北…';
+      if (cutinsOn()) cutin('klose', 'kiriya', '敗北…', k.n + '戦目　キリヤの勝利');
     }
+    st.lastFlag = 'kiriya';
     if (k.last) {
       log('キリヤ血戦終了：合計 ' + fmt(st.ktotal) + '個（' + st.kres.filter((x) => x.win).length + '勝）', true);
       if (k.win && k.n === S.kiriyaMaxBattles) $('msg').textContent = '完全撃破！ +' + fmt(k.add) + '個　合計' + fmt(st.ktotal) + '個';
@@ -475,11 +529,15 @@
     void c.offsetWidth;
     band.innerHTML = '';
     band.appendChild(pic(key));
-    const t = document.createElement('div'); t.className = 'txt'; t.textContent = text; band.appendChild(t);
-    if (sub) { const s2 = document.createElement('div'); s2.className = 'sub2'; s2.textContent = sub; band.appendChild(s2); }
+    const big0 = type === 'ichigeki' || type === 'kfull' || type === 'kintro';
+    const box = big0 ? band : document.createElement('div');
+    if (!big0) { box.className = 'tbox'; band.appendChild(box); }
+    const t = document.createElement('div'); t.className = 'txt'; t.textContent = text; box.appendChild(t);
+    if (sub) { const s2 = document.createElement('div'); s2.className = 'sub2'; s2.textContent = sub; box.appendChild(s2); }
     c.className = 'cutin on ' + type;
-    if (type === 'ichigeki') panel.classList.add('shake');
-    cutTimer = setTimeout(() => { c.className = 'cutin'; panel.classList.remove('shake'); }, type === 'ichigeki' ? 1500 : 650);
+    const big = type === 'ichigeki' || type === 'kfull' || type === 'kintro';
+    if (type === 'ichigeki' || type === 'kfull') panel.classList.add('shake');
+    cutTimer = setTimeout(() => { c.className = 'cutin'; panel.classList.remove('shake'); }, big ? 1500 : type[0] === 'k' ? 1000 : 650);
   }
   function cutinsOn() { return !(st.auto && Number($('pSpeed').value) >= 5); }
   let timer = null;
@@ -506,7 +564,7 @@
     const delay = [0, 400, 180, 60, 15, 0][sp];
     const kiriyaNow = st.mode === 'kiriya' || st.kiriyaShow;
     if (sp < 5 && st.lastFlag && st.lastFlag !== 'none') {
-      const wait = st.lastFlag === 'ichigeki' ? 1700 : Math.max(delay, 750);
+      const wait = st.lastFlag === 'ichigeki' ? 1700 : st.lastFlag === 'kiriya' ? 2400 : Math.max(delay, 750);
       st.lastFlag = null;
       timer = setTimeout(tick, st.justEnded ? Math.max(wait, 2000) : wait);
       st.justEnded = false;
