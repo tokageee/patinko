@@ -17,13 +17,19 @@
 
   // 最終的に到達したリーチ（PREMIUMは全回転で別扱い）
   const REACH = [
-    { id: 'normal', name: 'ノーマルリーチ', rel: 0.0001, hit: 0.002 },
+    // 実機はほとんどリーチしない：ノーマルリーチはハズレの0.5%だけ（信頼度は公表どおり約0.01%）
+    { id: 'normal', name: 'ノーマルリーチ', hit: 0.0001, missRate: 0.005 },
     { id: 'wasure', name: '忘れませんリーチ', rel: 0.098, hit: 0.080 },
     { id: 'scenario', name: 'シナリオリーチ', rel: 0.503, hit: 0.250 },
     { id: 'battle', name: 'バトルリーチ', rel: 0.40, hit: 0.300, estimated: true },
-    { id: 'climax', name: 'クライマックスリーチ', rel: 0.715, hit: 0.368 },
+    { id: 'climax', name: 'クライマックスリーチ', rel: 0.715, hit: 0.3699 },
   ];
-  for (const r of REACH) r.miss = miss(r.hit, r.rel);
+  for (const r of REACH) {
+    r.miss = r.missRate !== undefined ? r.missRate : miss(r.hit, r.rel);
+    if (r.rel === undefined) r.rel = P * r.hit / (P * r.hit + (1 - P) * r.miss);
+  }
+  // 発展するリーチ（ノーマル以外）。先バレはハズレ時これにだけ付ける
+  const devMiss = REACH.filter((r) => r.id !== 'normal').reduce((s, r) => s + r.miss, 0);
   const SP = ['scenario', 'battle', 'climax'];
   const spHit = REACH.filter((r) => SP.includes(r.id)).reduce((s, r) => s + r.hit, 0);
   const spMiss = REACH.filter((r) => SP.includes(r.id)).reduce((s, r) => s + r.miss, 0);
@@ -62,7 +68,7 @@
 
   // 先フラ（先バレ）MODEカスタム。信頼度はなな徹調べ（nana-press）の公表値、出現率（占有率）は未公表のため推定
   //   at: 'entry' = 保留入賞時に告知、'turn' = 当該変動で告知、'button' = フレデリカボタンで告知
-  //   any: true ならリーチなしのハズレにも出る（低信頼度のガセ）。それ以外のハズレはリーチ変動にだけ付ける
+  //   any: true ならリーチなしのハズレにも出る（シンの1段階のみ＝低信頼度のガセ）。それ以外のハズレは発展するリーチにだけ付ける
   const SAKI = {
     off: { name: 'OFF', pats: [] },
     m86: { name: '86MODE', pats: [
@@ -80,7 +86,7 @@
       { id: 'rainbow', name: '虹フラッシュ', rel: 1, hit: 0.03 },
     ] },
     fred: { name: 'フレデリカMODE', pats: [
-      { id: 'f', name: '告知発生', rel: 0.215, hit: 0.35 },
+      { id: 'f', name: '告知発生', rel: 0.215, hit: 0.25 },
       { id: 'fp', name: '告知→プレミアム', rel: 1, hit: 0.03 },
     ] },
     duo: { name: 'シン＆レーナMODE', pats: [
@@ -94,7 +100,7 @@
   };
   for (const m of Object.values(SAKI)) for (const pt of m.pats) {
     const mm = pt.rel >= 1 ? 0 : miss(pt.hit, pt.rel);
-    pt.pMiss = pt.any ? mm : mm / anyReachMiss;
+    pt.pMiss = pt.any ? mm : mm / devMiss;
   }
   // 戻り値: null または { mode, pat }
   function sakibare(rng, mode, pl) {
@@ -103,7 +109,7 @@
     let r = rng(), acc = 0;
     for (const pt of m.pats) {
       if (pl.hit) acc += pt.hit;
-      else if (pt.any || pl.reach) acc += pt.pMiss;
+      else if (pt.any || (pl.reach && pl.reach !== 'normal')) acc += pt.pMiss;
       else continue;
       if (r < acc) return { mode, pat: pt.id };
     }
