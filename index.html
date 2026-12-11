@@ -15,7 +15,7 @@
     font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; font-size: 15px; }
   header { padding: 14px 16px 0; max-width: 760px; margin: 0 auto; position: relative; }
   header h1, header .sub { padding: 0 64px; text-align: center; }
-  .corner { position: absolute; top: 8px; width: 58px; height: 58px; object-fit: contain; }
+  .corner { position: absolute; top: 8px; width: 58px; height: 58px; object-fit: contain; background: #f3efe6; border-radius: 10px; padding: 3px; }
   .corner.l { left: 8px; } .corner.r { right: 8px; }
   .ph { display: grid; place-items: center; text-align: center; font-size: 10px; line-height: 1.2; color: var(--muted);
     border: 1px dashed var(--line); border-radius: 8px; }
@@ -236,13 +236,12 @@
   }));
 
   // ================= 画像（いらすとや） =================
-  const B = 'https://blogger.googleusercontent.com/img/b/R29vZ2xl/';
   const IMG = {
-    shinigami: { src: B + 'AVvXsEhvZlpWk9Jqk1T16VYWNLMF5bw8jA_EjEnM6ME73xySEboL3xnzppOWFSv9_8OZr3zRqXGmN8GFqpfe0dWreKKggdB4KE_KudGxV99AL4MzQQogUq_zrO4ntbZlLUFPvKluHhzt_hf78Xe1/s450/shinigami.png', alt: '死神' },
-    operator: { src: B + 'AVvXsEi-Q82Qkn1Ia5YBdIKT_1zXz3uhw5N_kDIZz7fC5f5CsnJNHcQqTdvXEhK8_G6Ora0K4fcSqc8CVKY7A_0MJi-v9m9Ho0IWPtmpIQaiulYAk4p3lQrK4MNqpuQy9m3hQUd9h2nVUN9Vo73z/s400/job_telephone_operator_woman_majime.png', alt: 'オペレーター' },
-    man: { src: B + 'AVvXsEiVdE2kMMLuGH9xTKcM1nmuUayHsJt2D-9eMvRDnIKv1Iak_ZI-dKuzoFoGR14Yq97a1ulRfUfoCjgWKUTJvbSbVTZYZOzi9rx511FrbJzEsQW8VRy9gjCGXtn1kk10qEmzNaUUwC-CACGr/s450/war_sensya_man.png', alt: '戦車（男）' },
-    woman: { src: B + 'AVvXsEiOsvNO4y8lLq-GEDIEX2Zfj2zO0WEeu43vabUuiNeUGQGlvqaGzY2n7CHtP9GCCbglPdRZJAzbslOMuhGt-9eKK6DtyUsuNtfsIfGglQViUbEE9AxCRJ_dhaWDpKK9bRnHv06FdH_Fzg51/s450/war_sensya_woman.png', alt: '戦車（女）' },
-    tank: { src: B + 'AVvXsEhuAKSwbENnF-pxlYPuEcduqFnB9TyG5Cr9IRr3hx014z5VwznbGstPEEd3gxPtr7w8lQ8gUJxQg_d5VKmhAAz-dO0jrV56uSzpVbhEwGEOd-NTPJO-TNfmntroarh7tQvPwE10PvQEsj_Y/s450/war_sensya_noman.png', alt: '敵戦車' },
+    shinigami: { src: 'img/shinigami.png', alt: '死神' },
+    operator: { src: 'img/operator.png', alt: 'オペレーター' },
+    man: { src: 'img/tank_man.png', alt: '戦車（男）' },
+    woman: { src: 'img/tank_woman.png', alt: '戦車（女）' },
+    tank: { src: 'img/tank.png', alt: '敵戦車' },
   };
   // 画像。読み込めなければ文字の代役に差し替える
   function pic(key, cls) {
