@@ -5,7 +5,8 @@
  *   信頼度 R = p·h / (p·h + (1-p)·m)  →  m = p·h·(1-R) / (R·(1-p))
  * 公表値: ノーマル0.01% / 忘れません9.8% / シナリオ50.3% / クライマックス71.5% / ヒロイン登場88.3%
  *         我らが死神予告79.8%（一撃パターン88.7%）/ シン＆レーナ予告78.6% / 金保留93.1%
- * 推定値: バトルリーチ全体40%、赤保留50%、緑保留20%、青保留8%
+ *         赤保留73.2%（ファイド保留変化）/ ギアバイブ 通常91.1%・UP96.9%・超UP濃厚
+ * 推定値: バトルリーチ全体40%、緑保留20%、青保留8%
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -60,7 +61,7 @@
   // 保留の色（ハズレ時はリーチがかかる変動にだけ付ける）
   const HOLD = [
     { id: 'gold', name: '金保留', rel: 0.931, hit: 0.08 },
-    { id: 'red', name: '赤保留', rel: 0.50, hit: 0.20, estimated: true },
+    { id: 'red', name: '赤保留', rel: 0.732, hit: 0.20 },
     { id: 'green', name: '緑保留', rel: 0.20, hit: 0.15, estimated: true },
     { id: 'blue', name: '青保留', rel: 0.08, hit: 0.12, estimated: true },
   ];
@@ -116,6 +117,21 @@
     return null;
   }
 
+  // ギアバイブ（リーチ中にレバーが激しく振動）。カスタムで信頼度が変わる。出現率は推定
+  const GEAR = {
+    normal: { name: '通常', rel: 0.911, hit: 0.10 },
+    up: { name: 'UP', rel: 0.969, hit: 0.14 },
+    sup: { name: '超UP', rel: 1, hit: 0.18 },
+  };
+  for (const g of Object.values(GEAR)) g.pMiss = g.rel >= 1 ? 0 : miss(g.hit, g.rel) / spMiss;
+  // 当りは全回転以外のリーチ、ハズレはSPリーチ（シナリオ・バトル・クライマックス）にだけ付く
+  function gear(rng, custom, pl) {
+    const g = GEAR[custom];
+    if (!g || !pl.reach || pl.reach === 'zenkaiten') return false;
+    if (pl.hit) return rng() < g.hit;
+    return SP.includes(pl.reach) && rng() < g.pMiss;
+  }
+
   function pickBy(rng, rows, key) {
     let r = rng(), acc = 0;
     for (const row of rows) { acc += row[key]; if (r < acc) return row; }
@@ -149,5 +165,5 @@
     return { hit, reach: reachId, hold, yokoku, ichigeki, heroine, via };
   }
 
-  return { P, REACH, YOKOKU, ICHI, HEROINE, HOLD, SAKI, sakibare, plan, reachName: (id) => (REACH.find((r) => r.id === id) || {}).name };
+  return { P, REACH, YOKOKU, ICHI, HEROINE, HOLD, SAKI, sakibare, GEAR, gear, plan, reachName: (id) => (REACH.find((r) => r.id === id) || {}).name };
 });

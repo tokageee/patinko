@@ -137,7 +137,7 @@
   .bgs > div.on { opacity: 1; }
   .bgs svg { width: 100%; height: 100%; display: block; }
   .bgs::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,12,16,.35), rgba(10,12,16,.55) 45%, rgba(10,12,16,.85) 78%); }
-  .panel.play > :not(.bgs):not(.cutin):not(.rflash) { position: relative; z-index: 1; }
+  .panel.play > :not(.bgs):not(.cutin):not(.rflash):not(.gearfx) { position: relative; z-index: 1; }
   .panel.play .mode .name, .panel.play .mode .sub, .panel.play .counter { text-shadow: 0 1px 3px rgba(0,0,0,.9); }
   .reel.spin { color: #6d7580; filter: blur(1.2px); }
   .reel.tenpai { border-color: var(--gold); box-shadow: 0 0 14px rgba(227,179,65,.45); }
@@ -202,6 +202,14 @@
   .hd.sb { box-shadow: 0 0 0 2px #fff, 0 0 8px rgba(255,255,255,.8); }
   .hd.sb.sbred { box-shadow: 0 0 0 2px #ff3b45, 0 0 10px rgba(255,59,69,.9); }
   select { background: #0a0b0d; border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 7px 8px; font-size: 14px; font-family: inherit; }
+  .gearfx { position: absolute; inset: 0; z-index: 4; pointer-events: none; display: none; place-items: center; align-content: start; padding-top: 70px; gap: 6px; background: radial-gradient(circle, rgba(255,200,60,.35), transparent 65%); }
+  .gearfx.on { display: grid; }
+  .gearfx svg { width: 120px; height: 120px; animation: gspin .5s linear infinite; filter: drop-shadow(0 0 12px rgba(255,200,60,.9)); }
+  .gearfx b { font-size: clamp(26px, 8vw, 40px); font-weight: 900; color: #ffd34d; letter-spacing: .1em; text-shadow: 0 0 14px rgba(255,120,0,.9), 0 2px 0 #000; }
+  .panel.gshake { animation: gshake .08s linear infinite; }
+  @keyframes gspin { to { transform: rotate(360deg); } }
+  @keyframes gshake { 0% { transform: translate(2px, -1px); } 25% { transform: translate(-2px, 2px); } 50% { transform: translate(2px, 1px); } 75% { transform: translate(-1px, -2px); } 100% { transform: translate(1px, 1px); } }
+  @media (prefers-reduced-motion: reduce) { .panel.gshake, .gearfx svg { animation: none; } }
   .demo summary { cursor: pointer; color: var(--muted); font-size: 14px; font-weight: 600; min-height: 28px; }
   .demos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
   .demos button { min-height: 44px; border-radius: 8px; border: 1px solid var(--line); background: #22262d; color: var(--text); font-family: inherit; font-size: 13px; cursor: pointer; }
@@ -269,6 +277,7 @@
       <div class="bgs" id="bgs"><div data-bg="rep"></div><div data-bg="fed"></div><div data-bg="night"></div></div>
       <div class="cutin" id="cutin"><div class="band"></div></div>
       <div class="rflash" id="rflash"><span>レギンレイヴフラッシュ</span></div>
+      <div class="gearfx" id="gearfx"><svg viewBox="-50 -50 100 100"><g fill="#f3c64b" stroke="#8a5b06" stroke-width="2"><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(0)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(45)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(90)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(135)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(180)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(225)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(270)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(315)"/><circle r="34"/></g><circle r="12" fill="#1a1205"/></svg><b>ギアバイブ</b></div>
       <div class="mode"><span class="name" id="modeName">通常時</span><span class="sub" id="modeSub">左打ち</span></div>
       <div class="counter">回転数<b id="sCur">0</b></div>
       <div class="banner" id="banner"></div>
@@ -304,6 +313,7 @@
         <label>回転率 <input type="number" id="pRate" value="18" step="0.5" min="12.5"> 回/1000円</label>
         <label>速さ <input type="range" id="pSpeed" min="1" max="5" value="3"></label>
         <label><input type="checkbox" id="pStop" checked> 初当りでオート停止</label>
+        <label>ギアバイブ <select id="pGear"><option value="normal">通常</option><option value="up">UP</option><option value="sup">超UP</option></select></label>
         <label>先バレ <select id="pSaki"><option value="off">OFF</option><option value="m86">86MODE</option><option value="shin">シンMODE</option><option value="lena">レーナMODE</option><option value="fred">フレデリカMODE</option><option value="duo">シン＆レーナMODE</option></select></label>
       </div>
     </div>
@@ -608,10 +618,18 @@
     // 色付き保留の35%は入賞時から色が見える（先読み）。残りは後から保留変化
     const shown = plan.hold !== 'white' && rng() < 0.35 ? plan.hold : 'white';
     const saki = FX.sakibare(rng, sakiMode(), plan);
-    return { hit, plan, shown, saki };
+    return { hit, plan, shown, saki, gear: FX.gear(rng, $('pGear').value, plan) };
   }
   function sakiMode() { return ($('pSaki') && $('pSaki').value) || 'off'; }
-  try { const v = localStorage.getItem('e86.saki'); if (v) $('pSaki').value = v; } catch (e) {}
+  try { const v = localStorage.getItem('e86.saki'); if (v) $('pSaki').value = v; const g = localStorage.getItem('e86.gear'); if (g) $('pGear').value = g; } catch (e) {}
+  $('pGear').addEventListener('change', () => { try { localStorage.setItem('e86.gear', $('pGear').value); } catch (e) {} });
+  // ギアバイブ：画面を激しく揺らし、対応端末（Android等）では本体も振動させる
+  async function gearFx(W) {
+    const el = $('gearfx'), panel = $('playPanel');
+    el.classList.add('on'); panel.classList.add('gshake');
+    try { if (navigator.vibrate) navigator.vibrate([120, 40, 120, 40, 120, 40, 400]); } catch (e) {}
+    try { await W(1300); } finally { el.classList.remove('on'); panel.classList.remove('gshake'); }
+  }
   $('pSaki').addEventListener('change', () => { try { localStorage.setItem('e86.saki', $('pSaki').value); } catch (e) {} });
   const ENTRY_MODES = ['m86', 'shin', 'duo'];
   // 入賞時に告知した保留には白い縁を付ける
@@ -775,6 +793,7 @@
     $('reels').children[2].classList.add('tenpai');
     banner('リーチ！', 'reach');
     await W(800);
+    if (item.gear) await gearFx(W);
     const foe = st.stage === 0 ? 'repfoe' : 'kiriya'; // クライマックスの敵：共和国 / 連邦
     async function scenario(t) { banner('シナリオリーチ', 'scenario'); await W(t); }
     async function battle(t) {
@@ -866,6 +885,7 @@
     ['先バレ シン＆レーナ 赤 当り', '86A', { reach: 'climax', via: 'battle', hold: 'red' }, { mode: 'duo', pat: 'red' }],
     ['先バレ レーナ 青 ハズレ', null, { reach: 'battle', hold: 'white' }, { mode: 'lena', pat: 'blue' }],
     ['先バレ 86MODE ハズレ', null, { reach: 'scenario', hold: 'white' }, { mode: 'm86', pat: 'flash' }],
+    ['ギアバイブ 当り', '86A', { reach: 'battle', hold: 'white' }, 'gear'],
     ['フレデリカ プレミアム（保留に仕込む）', '86A', { reach: 'climax', via: 'scenario', hold: 'white' }, 'fred'],
   ];
   $('demos').innerHTML = DEMOS.map((d, i) => '<button data-i="' + i + '">' + d[0] + '</button>').join('');
@@ -882,10 +902,10 @@
       banner('3つ目の保留に仕込みました。フレデリカボタンを押してください', 'reach');
       return;
     }
-    st.forceRegin = rf || null;
+    st.forceRegin = rf && rf !== 'gear' ? rf : null;
     const hit = hitId ? S.heso.find((h) => h.id === hitId) : null;
     const plan = Object.assign({ hit, reach: null, hold: 'white', yokoku: [], ichigeki: false, heroine: false, via: null }, ov, { hit });
-    st.queue[0] = { hit, plan, shown: 'white', saki: null };
+    st.queue[0] = { hit, plan, shown: 'white', saki: null, gear: rf === 'gear' };
     $('playPanel').scrollIntoView({ behavior: 'smooth', block: 'center' });
     $('btnStep').click();
   });
@@ -1143,7 +1163,8 @@
     ['リーチ信頼度', 'ノーマル0.01%・忘れません9.8%・シナリオ50.3%・バトル40%（推定）・クライマックス71.5%・全回転100%'],
     ['予告信頼度', '我らが死神予告79.8%（一撃パターン88.7%）・シン＆レーナ予告78.6%・ヒロイン登場88.3%'],
     ['先バレ', '86MODE 47.7%／シン 1段のみ3.5%・1→2段47.7%／レーナ 青27.9%・緑39.9%・紫60.8%・赤90.6%・虹確定／フレデリカ 告知21.5%・プレミアム確定／シン＆レーナ 1段のみ3.1%・青27.5%・緑39.2%・紫60.1%・赤90.3%・虹確定（なな徹調べ。出現率は推定）'],
-    ['保留信頼度', '金93.1%・赤50%・緑20%・青8%（赤・緑・青は推定）・虹100%'],
+    ['保留信頼度', '金93.1%・赤73.2%・緑20%・青8%（緑・青は推定）・虹100%'],
+    ['ギアバイブ', '通常91.1%・UP96.9%・超UP大当り濃厚（出現率は推定）'],
   ];
   $('specTable').innerHTML = rows.map((r) => '<tr><th style="width:30%">' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('');
 })();
