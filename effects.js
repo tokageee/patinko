@@ -1,0 +1,97 @@
+/*
+ * 通常時の演出テーブル
+ * 大当りかどうかは engine.js で先に決まり、ここでは結果に合わせて演出を選ぶだけ（スペックは変わらない）。
+ * 各演出の「大当り時の出現率」を決め、公表信頼度になるように「ハズレ時の出現率」を逆算する。
+ *   信頼度 R = p·h / (p·h + (1-p)·m)  →  m = p·h·(1-R) / (R·(1-p))
+ * 公表値: ノーマル0.01% / 忘れません9.8% / シナリオ50.3% / クライマックス71.5% / ヒロイン登場88.3%
+ *         我らが死神予告79.8%（一撃パターン88.7%）/ シン＆レーナ予告78.6% / 金保留93.1%
+ * 推定値: バトルリーチ全体40%、赤保留50%、緑保留20%、青保留8%
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.E86FX = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const P = 1 / 239.1;
+  const miss = (h, R, p = P) => p * h * (1 - R) / (R * (1 - p));
+
+  // 最終的に到達したリーチ（PREMIUMは全回転で別扱い）
+  const REACH = [
+    { id: 'normal', name: 'ノーマルリーチ', rel: 0.0001, hit: 0.002 },
+    { id: 'wasure', name: '忘れませんリーチ', rel: 0.098, hit: 0.080 },
+    { id: 'scenario', name: 'シナリオリーチ', rel: 0.503, hit: 0.250 },
+    { id: 'battle', name: 'バトルリーチ', rel: 0.40, hit: 0.300, estimated: true },
+    { id: 'climax', name: 'クライマックスリーチ', rel: 0.715, hit: 0.368 },
+  ];
+  for (const r of REACH) r.miss = miss(r.hit, r.rel);
+  const SP = ['scenario', 'battle', 'climax'];
+  const spHit = REACH.filter((r) => SP.includes(r.id)).reduce((s, r) => s + r.hit, 0);
+  const spMiss = REACH.filter((r) => SP.includes(r.id)).reduce((s, r) => s + r.miss, 0);
+  const anyReachMiss = REACH.reduce((s, r) => s + r.miss, 0);
+
+  // 予告（SPリーチに発展する変動でのみ出る）
+  const YOKOKU = {
+    shinigami: { name: '我らが死神予告', rel: 0.798, hit: 0.20 },
+    shinren: { name: 'シン＆レーナ予告', rel: 0.786, hit: 0.18 },
+  };
+  for (const y of Object.values(YOKOKU)) { y.missAll = miss(y.hit, y.rel); y.pHit = y.hit / spHit; y.pMiss = y.missAll / spMiss; }
+  // 死神予告の一撃パターン（88.7%）
+  const ICHI = { rel: 0.887, shareHit: 0.30 };
+  {
+    const y = YOKOKU.shinigami;
+    const mIchi = miss(y.hit * ICHI.shareHit, ICHI.rel);
+    ICHI.pHit = ICHI.shareHit;
+    ICHI.pMiss = mIchi / y.missAll;
+  }
+  // ヒロイン登場（バトルリーチ中、88.3%）
+  const HEROINE = { name: 'ヒロイン登場', rel: 0.883, hitIn: 0.40 };
+  {
+    const b = REACH.find((r) => r.id === 'battle');
+    const pb = P * b.hit, mb = (1 - P) * b.miss;
+    HEROINE.pHit = HEROINE.hitIn;
+    HEROINE.pMiss = pb * HEROINE.hitIn * (1 - HEROINE.rel) / (HEROINE.rel * mb);
+  }
+  // 保留の色（ハズレ時はリーチがかかる変動にだけ付ける）
+  const HOLD = [
+    { id: 'gold', name: '金保留', rel: 0.931, hit: 0.08 },
+    { id: 'red', name: '赤保留', rel: 0.50, hit: 0.20, estimated: true },
+    { id: 'green', name: '緑保留', rel: 0.20, hit: 0.15, estimated: true },
+    { id: 'blue', name: '青保留', rel: 0.08, hit: 0.12, estimated: true },
+  ];
+  for (const h of HOLD) { h.missAll = miss(h.hit, h.rel); h.pMiss = h.missAll / anyReachMiss; }
+
+  function pickBy(rng, rows, key) {
+    let r = rng(), acc = 0;
+    for (const row of rows) { acc += row[key]; if (r < acc) return row; }
+    return null;
+  }
+
+  // 1変動ぶんの演出を決める。hit: null（ハズレ）または特図1振り分けの行
+  function plan(rng, hit) {
+    if (hit && hit.id === 'PREMIUM') return { hit, reach: 'zenkaiten', hold: 'rainbow', yokoku: [], heroine: false, via: null };
+    const isHit = !!hit;
+    const key = isHit ? 'hit' : 'miss';
+    let reach = pickBy(rng, REACH, key);
+    // ハズレでリーチなしの場合は null
+    const reachId = reach ? reach.id : null;
+    const yokoku = [];
+    let ichigeki = false;
+    if (SP.includes(reachId)) {
+      for (const [id, y] of Object.entries(YOKOKU)) {
+        if (rng() < (isHit ? y.pHit : y.pMiss)) yokoku.push(id);
+      }
+      if (yokoku.includes('shinigami')) ichigeki = rng() < (isHit ? ICHI.pHit : ICHI.pMiss);
+    }
+    const heroine = reachId === 'battle' && rng() < (isHit ? HEROINE.pHit : HEROINE.pMiss);
+    let hold = 'white';
+    if (isHit || reachId) {
+      const row = isHit ? pickBy(rng, HOLD, 'hit') : pickBy(rng, HOLD, 'pMiss');
+      if (row) hold = row.id;
+    }
+    // クライマックスはシナリオかバトルを経由して発展
+    const via = reachId === 'climax' ? (rng() < 0.5 ? 'scenario' : 'battle') : null;
+    return { hit, reach: reachId, hold, yokoku, ichigeki, heroine, via };
+  }
+
+  return { P, REACH, YOKOKU, ICHI, HEROINE, HOLD, plan, reachName: (id) => (REACH.find((r) => r.id === id) || {}).name };
+});

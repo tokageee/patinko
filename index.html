@@ -119,6 +119,8 @@
   .cutin.kintro .band .sub2, .cutin.kfull .band .sub2, .cutin.ichigeki .band .sub2 { transform: none; }
   .cutin .tbox { transform: skewY(6deg); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .cutin .tbox .txt, .cutin .tbox .sub2 { transform: none; }
+  .cutin .tbox .txt { font-size: clamp(22px, 7vw, 34px); white-space: nowrap; }
+  .cutin.duo .tbox .txt, .cutin.heroine .tbox .txt { font-size: clamp(20px, 5.6vw, 30px); }
   .movie { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.88); display: none; align-items: center; justify-content: center; padding: 16px; }
   .movie.on { display: flex; }
   .movie .box { width: min(760px, 100%); }
@@ -129,6 +131,44 @@
   .movie .row2 a, .movie .row2 button { flex: 1; min-height: 44px; display: grid; place-items: center; border-radius: 8px; font-size: 14px; font-family: inherit;
     border: 1px solid var(--line); background: #22262d; color: var(--text); text-decoration: none; cursor: pointer; }
   .movie .row2 button { background: var(--red); border-color: var(--red); color: #fff; font-weight: 700; }
+  /* 通常時の演出 */
+  .panel.stage1 { background: linear-gradient(180deg, #16202b, var(--panel) 45%); }
+  .panel.stage2 { background: linear-gradient(180deg, #2a1517, var(--panel) 45%); }
+  .reel.spin { color: #6d7580; filter: blur(1.2px); }
+  .reel.tenpai { border-color: var(--gold); box-shadow: 0 0 14px rgba(227,179,65,.45); }
+  .banner { min-height: 30px; text-align: center; margin: -2px 0 4px; }
+  .banner span { display: inline-block; padding: 4px 14px; border-radius: 6px; font-weight: 900; letter-spacing: .08em; font-size: 16px; animation: pop .35s ease-out; }
+  .banner .reach { background: #2a2f37; color: #fff; }
+  .banner .wasure { background: #4b2a6b; color: #e7d3ff; }
+  .banner .scenario { background: #1f5a3a; color: #d8ffe9; }
+  .banner .battle { background: #8a1f27; color: #fff; }
+  .banner .climax { background: linear-gradient(90deg, #8a5b06, #f3c64b, #8a5b06); color: #1a1205; font-size: 18px; }
+  .banner .zenkaiten { background: linear-gradient(90deg, #ff4d4d, #ffb84d, #fff94d, #4dff88, #4db8ff, #b84dff); color: #111; font-size: 18px; }
+  .banner .holdchg { background: var(--gold); color: #1a1205; }
+  @keyframes pop { from { transform: scale(1.6); opacity: 0; } to { transform: none; opacity: 1; } }
+  .holds { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 4px 0 2px; }
+  .holds .lbl2 { font-size: 11px; color: var(--muted); }
+  .hd { width: 16px; height: 16px; border-radius: 50%; background: #d9dde3; box-shadow: inset 0 -2px 0 rgba(0,0,0,.25); transition: background .2s; }
+  .hd.cur { width: 26px; height: 26px; }
+  .hd.blue { background: #3d8bff; } .hd.green { background: #2fcf6a; } .hd.red { background: #ff3b45; }
+  .hd.gold { background: radial-gradient(circle at 35% 30%, #fff6c8, #f3c64b 45%, #a8780a); box-shadow: 0 0 10px rgba(243,198,75,.8); }
+  .hd.rainbow { background: conic-gradient(#ff4d4d, #ffb84d, #fff94d, #4dff88, #4db8ff, #b84dff, #ff4d4d); box-shadow: 0 0 12px rgba(255,255,255,.7); }
+  .hd.chg { animation: pop .4s ease-out; }
+  .cutin.battle .band { background: linear-gradient(90deg, #4a0b10, #b8323b 50%, #4a0b10); animation: inL .45s ease-out; }
+  .cutin.battle .band img, .cutin.battle .band .ph { width: 96px; height: 96px; }
+  .cutin.yokoku .band { background: linear-gradient(90deg, #111, #3b3f46 50%, #111); animation: inL .45s ease-out; }
+  .cutin.duo .band { background: linear-gradient(90deg, #0b2a4a, #7a2c68 50%, #0b2a4a); animation: inR .45s ease-out; }
+  .cutin.duo .band img, .cutin.duo .band .ph { width: 76px; height: 76px; }
+  .cutin.duo .band { gap: 8px; }
+  .cutin.heroine .band { background: linear-gradient(90deg, #3a0b2c, #d1488f 50%, #3a0b2c); animation: inR .45s ease-out; }
+  .cutin.climax, .cutin.ichiY { background: #000; animation: flash 1.4s; }
+  .cutin.climax .band, .cutin.ichiY .band { top: 46%; height: 220px; flex-direction: column; gap: 6px; transform: translateY(-50%); background: none; animation: zoom .6s ease-out; }
+  .cutin.climax .band img, .cutin.climax .band .ph, .cutin.ichiY .band img, .cutin.ichiY .band .ph { width: 150px; height: 150px; transform: none; box-shadow: 0 0 0 3px var(--gold), 0 0 40px rgba(227,179,65,.8); }
+  .cutin.climax .band .txt, .cutin.ichiY .band .txt { transform: none; font-size: 40px; color: var(--gold); text-shadow: 0 0 18px rgba(255,90,99,.9); }
+  .cutin.climax .band .sub2, .cutin.ichiY .band .sub2 { transform: none; }
+  .demo summary { cursor: pointer; color: var(--muted); font-size: 14px; font-weight: 600; min-height: 28px; }
+  .demos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+  .demos button { min-height: 44px; border-radius: 8px; border: 1px solid var(--line); background: #22262d; color: var(--text); font-family: inherit; font-size: 13px; cursor: pointer; }
   .ktotal { text-align: center; margin-top: 8px; font-size: 13px; color: var(--muted); }
   .ktotal b { color: var(--gold); font-size: 16px; }
   .mode .name.kiriya { color: var(--gold); }
@@ -193,7 +233,9 @@
       <div class="cutin" id="cutin"><div class="band"></div></div>
       <div class="mode"><span class="name" id="modeName">通常時</span><span class="sub" id="modeSub">左打ち</span></div>
       <div class="counter">回転数<b id="sCur">0</b></div>
+      <div class="banner" id="banner"></div>
       <div class="reels" id="reels"><div class="reel">8</div><div class="reel">6</div><div class="reel">1</div></div>
+      <div class="holds" id="holds"><span class="lbl2">当該</span><span class="hd cur" id="hCur"></span><span class="lbl2">保留</span><span class="hd"></span><span class="hd"></span><span class="hd"></span><span class="hd"></span></div>
       <div class="battle" id="battle">
         <div class="side"><span class="lbl">味方</span><div class="units" id="allies"></div></div>
         <div class="side"><span class="lbl">敵</span><div class="units" id="enemies"></div></div>
@@ -225,6 +267,11 @@
         <label><input type="checkbox" id="pStop" checked> 初当りでオート停止</label>
       </div>
     </div>
+    <details class="panel demo">
+      <summary>演出デモ（次の1回転で見る）</summary>
+      <div class="demos" id="demos"></div>
+      <div class="note" style="margin-top:8px">デモの回転も収支・回転数に数えます。結果（当り／ハズレ）はボタン名のとおりに固定されます。</div>
+    </details>
     <div class="panel">
       <h2>履歴</h2>
       <div class="row" style="margin:0 0 8px">初当り <b id="sFirst" style="color:var(--text)">0</b> 回・大当り <b id="sHits" style="color:var(--text)">0</b> 回・最大 <b id="sMaxChain" style="color:var(--text)">0</b> 連・最大獲得 <b id="sMaxRush" style="color:var(--text)">0</b> 個</div>
@@ -271,6 +318,7 @@
   </div>
 </div>
 <script src="engine.js"></script>
+<script src="effects.js"></script>
 <script>
 (function () {
   'use strict';
@@ -312,10 +360,18 @@
   // ================= 遊技 =================
   const S = E86.SPEC, O = E86.DEFAULT_OPTS;
   const rng = Math.random;
-  let st;
+  let st, gen = 0;
   function reset() {
+    fastForward();
+    ff = false;
+    spinTimers.forEach((t) => clearInterval(t));
+    $('reels').querySelectorAll('.reel').forEach((r) => r.classList.remove('spin', 'tenpai'));
     st = { rushPay: 0, rush: false, maxRush: 0, cur: 0, kn: 0, kres: [], ktotal: 0, kiriyaShow: false, mode: 'normal', balls: 0, invest: 0, spins: 0, allies: 5, enemies: 0, chain: 0, maxChain: 0,
-      first: 0, hits: 0, auto: false, log: [] };
+      first: 0, hits: 0, auto: false, log: [], queue: [], busy: false };
+    gen++;
+    for (let i = 0; i < 4; i++) st.queue.push(newItem());
+    $('banner').innerHTML = '';
+    renderHolds(null);
     $('log').innerHTML = '';
     $('msg').textContent = '';
     $('flag').textContent = '';
@@ -343,6 +399,18 @@
       el.appendChild(u);
     }
   }
+  function renderStats() {
+    $('sInvest').textContent = fmt(st.invest) + '円';
+    $('sBalls').textContent = fmt(st.balls) + '玉';
+    const profit = st.balls * O.exchangeYen - st.invest;
+    $('sProfit').textContent = yen(profit);
+    $('sProfit').className = 'v ' + (profit > 0 ? 'plus' : profit < 0 ? 'minus' : '');
+    $('sSpins').textContent = fmt(st.spins);
+    $('sCur').textContent = fmt(st.cur);
+    $('modeSub').textContent = st.mode === 'normal' ? (st.stage ? 'SECOND HALF（ギアーデ連邦）' : 'FIRST HALF（サンマグノリア共和国）') : $('modeSub').textContent;
+    $('playPanel').classList.toggle('stage1', st.mode === 'normal' && !st.stage);
+    $('playPanel').classList.toggle('stage2', st.mode === 'normal' && !!st.stage);
+  }
   function render() {
     const names = { normal: ['通常時', '左打ち'], challenge: ['CHALLENGE TO THE BATTLEFRONT', '右打ち・敵5機'], op86: ['Operation86', '右打ち・敵3機'],
       kiriya: ['キリヤ血戦', '上乗せ特化・最大5戦'] };
@@ -353,6 +421,8 @@
     $('kiriya').classList.toggle('on', st.mode === 'kiriya' || st.kiriyaShow);
     const kv = st.mode === 'kiriya';
     $('reels').style.display = kv ? 'none' : '';
+    $('holds').style.display = st.mode === 'normal' ? '' : 'none';
+    $('banner').style.display = st.mode === 'normal' ? '' : 'none';
     document.querySelector('.counter').style.display = kv ? 'none' : '';
     if (st.mode === 'kiriya' || st.kiriyaShow) renderKiriya();
     if (st.mode === 'challenge' || st.mode === 'op86') {
@@ -371,6 +441,7 @@
     $('sHits').textContent = st.hits;
     $('sMaxChain').textContent = st.maxChain;
     $('sMaxRush').textContent = fmt(st.maxRush);
+    renderStats();
   }
   function renderKiriya() {
     const slots = [];
@@ -477,35 +548,212 @@
       enterBattle('op86');
     }
   }
-  // 1ステップ進める。初当りなら true を返す
-  function step() {
-    if (st.mode === 'normal') {
-      const cost = S.ballsPer1000 / rate();
-      while (st.balls < cost) { st.invest += 1000; st.balls += S.ballsPer1000; }
-      st.balls -= cost;
-      st.spins++;
-      st.cur++;
-      $('result').classList.remove('on');
-      st.kiriyaShow = false;
-      $('flag').textContent = '';
-      if (rng() < S.normalProb) {
-        const h = E86.drawHeso(rng);
-        st.first++;
-        award(h.payout);
-        const pool = h.id === 'PREMIUM' ? [7] : h.next === 'normal' ? [1, 2, 4, 5, 6, 8, 9] : [1, 2, 3, 4, 5, 6, 7, 8, 9]; // 通常行きは3・7で揃わない
-        const n = pool[Math.floor(rng() * pool.length)];
-        setReels([n, n, n], true);
-        log('初当り！ ' + h.label + ' ' + fmt(h.payout) + '個', true);
-        $('msg').textContent = h.label;
-        st.cur = 0;
-        if (h.next === 'normal') endChain();
-        else enterBattle(h.next);
-        return true;
-      }
-      setReels(randReels(), false);
-      $('msg').textContent = '';
-      return false;
+  // ===== 通常時の演出 =====
+  const FX = E86FX;
+  const HOLD_NAME = { blue: '青', green: '緑', red: '赤', gold: '金', rainbow: '虹' };
+  function newItem() {
+    const hit = rng() < S.normalProb ? E86.drawHeso(rng) : null;
+    const plan = FX.plan(rng, hit);
+    // 色付き保留の35%は入賞時から色が見える（先読み）。残りは後から保留変化
+    const shown = plan.hold !== 'white' && rng() < 0.35 ? plan.hold : 'white';
+    return { hit, plan, shown };
+  }
+  function renderHolds(cur) {
+    const hc = $('hCur');
+    hc.className = 'hd cur' + (cur && cur.shown !== 'white' ? ' ' + cur.shown : '') + (cur ? '' : ' none');
+    hc.style.visibility = cur ? '' : 'hidden';
+    const ds = $('holds').querySelectorAll('.hd:not(.cur)');
+    ds.forEach((d, i) => { const q = st.queue[i]; d.className = 'hd' + (q && q.shown !== 'white' ? ' ' + q.shown : ''); });
+  }
+  function holdPop(el, color) { el.classList.remove('chg'); void el.offsetWidth; el.className = el.className.replace(/ (blue|green|red|gold|rainbow)/g, '') + ' ' + color + ' chg'; }
+  function banner(text, cls) { $('banner').innerHTML = text ? '<span class="' + cls + '">' + text + '</span>' : ''; }
+  // 早送り可能な待ち
+  let ff = false;
+  const waiters = new Set();
+  function sleep(ms) {
+    if (ff || ms <= 0) return Promise.resolve();
+    return new Promise((res) => {
+      const done = () => { clearTimeout(t); waiters.delete(done); res(); };
+      const t = setTimeout(done, ms);
+      waiters.add(done);
+    });
+  }
+  function fastForward() { ff = true; for (const d of [...waiters]) d(); }
+  function speedFactor() { if (!st.auto) return 1; return [1, 1.2, 1, 0.6, 0.3, 0][Number($('pSpeed').value)]; }
+  function animOn() { return !(st.auto && Number($('pSpeed').value) >= 5); }
+  // 図柄の回転
+  const spinTimers = [null, null, null];
+  function spinReel(i) {
+    const el = $('reels').children[i];
+    el.classList.add('spin'); el.classList.remove('hit', 'tenpai');
+    clearInterval(spinTimers[i]);
+    spinTimers[i] = setInterval(() => { el.textContent = 1 + Math.floor(Math.random() * 9); }, 55);
+  }
+  function stopReel(i, n, cls) {
+    clearInterval(spinTimers[i]);
+    const el = $('reels').children[i];
+    el.classList.remove('spin');
+    el.textContent = n;
+    if (cls) el.classList.add(cls);
+  }
+  function finalReels(item) {
+    if (item.hit) {
+      const h = item.hit;
+      const pool = h.id === 'PREMIUM' ? [7] : h.next === 'normal' ? [1, 2, 4, 5, 6, 8, 9] : [1, 2, 3, 4, 5, 6, 7, 8, 9]; // 通常行きは3・7で揃わない
+      const n = pool[Math.floor(rng() * pool.length)];
+      return [n, n, n];
     }
+    const L = 1 + Math.floor(rng() * 9);
+    if (item.plan.reach) {
+      const M = rng() < 0.5 ? (L % 9) + 1 : ((L + 7) % 9) + 1; // 1つ前後にずれてハズレ
+      return [L, M, L];
+    }
+    let R = 1 + Math.floor(rng() * 9);
+    if (R === L) R = (R % 9) + 1;
+    return [L, 1 + Math.floor(rng() * 9), R];
+  }
+  async function playSpin(item, fin) {
+    const f = speedFactor();
+    const myGen = gen;
+    const W = async (ms) => { if (gen !== myGen) throw new Error('abort'); await sleep(ms * f); if (gen !== myGen) throw new Error('abort'); };
+    const p = item.plan;
+    banner('', '');
+    [0, 1, 2].forEach(spinReel);
+    // 当該保留の保留変化
+    if (item.shown === 'white' && p.hold !== 'white') {
+      await W(250);
+      item.shown = p.hold;
+      holdPop($('hCur'), p.hold);
+      banner('保留変化！ ' + HOLD_NAME[p.hold] + '保留', 'holdchg');
+      await W(700);
+    }
+    if (p.reach === 'zenkaiten') {
+      await W(300);
+      banner('全回転リーチ', 'zenkaiten');
+      await W(2200);
+      [0, 1, 2].forEach((i) => stopReel(i, fin[i], 'hit'));
+      await W(700);
+      return;
+    }
+    // 予告
+    if (p.yokoku.includes('shinigami')) {
+      await W(200);
+      if (p.ichigeki) cutin('ichiY', 'shinigami', '我らが死神', '一撃パターン', 1300 * f);
+      else cutin('yokoku', 'shinigami', '我らが死神予告', 'PUSH × 3', 1100 * f);
+      await W(1300);
+    }
+    if (p.yokoku.includes('shinren')) {
+      await W(150);
+      cutin('duo', ['man', 'operator'], 'シン＆レーナ', '予告', 1100 * f);
+      await W(1250);
+    }
+    if (gen !== myGen) return;
+    await W(350);
+    stopReel(0, fin[0]);
+    await W(250);
+    stopReel(2, fin[2]);
+    if (!p.reach) { await W(200); stopReel(1, fin[1]); return; }
+    $('reels').children[0].classList.add('tenpai');
+    $('reels').children[2].classList.add('tenpai');
+    banner('リーチ！', 'reach');
+    await W(800);
+    const stageMan = st.stage === 0 ? 'man' : 'shinigami';
+    async function scenario(t) { banner('シナリオリーチ', 'scenario'); await W(t); }
+    async function battle(t) {
+      banner('バトルリーチ', 'battle');
+      cutin('battle', ['man', 'tank'], 'バトル', '', 900 * f);
+      await W(1000);
+      if (p.heroine) { cutin('heroine', 'operator', 'ヒロイン登場！', '', 1200 * f); await W(1300); }
+      await W(t);
+    }
+    switch (p.reach) {
+      case 'normal': await W(900); break;
+      case 'wasure': banner('忘れませんリーチ', 'wasure'); await W(1700); break;
+      case 'scenario': await scenario(2000); break;
+      case 'battle': await battle(900); break;
+      case 'climax':
+        if (p.via === 'battle') await battle(300); else await scenario(1100);
+        cutin('climax', stageMan, 'クライマックス', 'リーチ発展', 1400 * f);
+        await W(1500);
+        banner('クライマックスリーチ', 'climax');
+        await W(2000);
+        break;
+    }
+    if (gen !== myGen) return;
+    stopReel(1, fin[1], item.hit ? 'hit' : '');
+    if (item.hit) { $('reels').children[0].classList.add('hit'); $('reels').children[2].classList.add('hit'); }
+    else { banner('', ''); $('reels').children[0].classList.remove('tenpai'); $('reels').children[2].classList.remove('tenpai'); }
+    await W(item.hit ? 700 : 300);
+  }
+  async function normalSpin() {
+    const cost = S.ballsPer1000 / rate();
+    while (st.balls < cost) { st.invest += 1000; st.balls += S.ballsPer1000; }
+    st.balls -= cost;
+    st.spins++;
+    st.cur++;
+    st.stage = Math.floor(st.spins / 100) % 2;
+    $('result').classList.remove('on');
+    st.kiriyaShow = false;
+    $('flag').textContent = '';
+    $('msg').textContent = '';
+    const item = st.queue.shift();
+    st.queue.push(newItem());
+    // 保留中の先読み変化
+    const ds = $('holds').querySelectorAll('.hd:not(.cur)');
+    const anim = animOn();
+    renderHolds(item);
+    st.queue.forEach((q, i) => {
+      if (q.shown === 'white' && q.plan.hold !== 'white' && rng() < 0.25) { q.shown = q.plan.hold; if (anim) holdPop(ds[i], q.shown); }
+    });
+    renderStats();
+    const fin = finalReels(item);
+    const myGen = gen;
+    if (anim) {
+      try { await playSpin(item, fin); } catch (e) { return false; }
+      ff = false;
+    }
+    if (gen !== myGen) return false;
+    if (!anim) { item.shown = item.plan.hold; setReels(fin, !!item.hit); banner('', ''); }
+    if (item.hit) {
+      const h = item.hit;
+      st.first++;
+      award(h.payout);
+      setReels(fin, true);
+      log('初当り！ ' + h.label + ' ' + fmt(h.payout) + '個' + (item.plan.reach ? '（' + (FX.reachName(item.plan.reach) || '全回転') + '）' : ''), true);
+      $('msg').textContent = h.label;
+      banner('', '');
+      st.cur = 0;
+      if (h.next === 'normal') endChain();
+      else enterBattle(h.next);
+      return true;
+    }
+    return false;
+  }
+  // 演出デモ：次の変動を指定の演出に差し替える
+  const DEMOS = [
+    ['全回転（PREMIUM）', 'PREMIUM', { reach: 'zenkaiten', hold: 'rainbow' }],
+    ['クライマックス 当り', '86A', { reach: 'climax', via: 'scenario', hold: 'red', yokoku: ['shinren'] }],
+    ['クライマックス ハズレ', null, { reach: 'climax', via: 'battle', hold: 'white' }],
+    ['バトル＋ヒロイン 当り', '86A', { reach: 'battle', heroine: true, hold: 'gold' }],
+    ['死神予告（一撃）当り', '86A', { reach: 'scenario', yokoku: ['shinigami'], ichigeki: true, hold: 'white' }],
+    ['死神予告 ハズレ', null, { reach: 'scenario', yokoku: ['shinigami'], hold: 'green' }],
+    ['忘れませんリーチ', null, { reach: 'wasure', hold: 'blue' }],
+    ['ノーマルリーチ', null, { reach: 'normal', hold: 'white' }],
+  ];
+  $('demos').innerHTML = DEMOS.map((d, i) => '<button data-i="' + i + '">' + d[0] + '</button>').join('');
+  $('demos').addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b || st.busy || st.auto || st.mode !== 'normal') return;
+    const [, hitId, ov] = DEMOS[Number(b.dataset.i)];
+    const hit = hitId ? S.heso.find((h) => h.id === hitId) : null;
+    const plan = Object.assign({ hit, reach: null, hold: 'white', yokoku: [], ichigeki: false, heroine: false, via: null }, ov, { hit });
+    st.queue[0] = { hit, plan, shown: 'white' };
+    $('playPanel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('btnStep').click();
+  });
+  // 1ステップ進める。初当りなら true を返す
+  async function step() {
+    if (st.mode === 'normal') return normalSpin();
     if (st.mode === 'kiriya') { kiriyaStep(); return false; }
     // バトル：JUDGEMENT入賞1回
     st.kiriyaShow = false;
@@ -562,15 +810,15 @@
   $('movie').addEventListener('click', (e) => { if (e.target === $('movie')) closeMovie(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('movie').classList.contains('on')) closeMovie(); });
   let cutTimer = null;
-  function cutin(type, key, text, sub) {
+  function cutin(type, key, text, sub, dur) {
     const c = $('cutin'), band = c.querySelector('.band'), panel = $('playPanel');
     clearTimeout(cutTimer);
     c.className = 'cutin';
     panel.classList.remove('shake');
     void c.offsetWidth;
     band.innerHTML = '';
-    band.appendChild(pic(key));
-    const big0 = type === 'ichigeki' || type === 'kfull' || type === 'kintro';
+    [].concat(key).forEach((k) => band.appendChild(pic(k)));
+    const big0 = type === 'ichigeki' || type === 'kfull' || type === 'kintro' || type === 'climax' || type === 'ichiY';
     const box = big0 ? band : document.createElement('div');
     if (!big0) { box.className = 'tbox'; band.appendChild(box); }
     const t = document.createElement('div'); t.className = 'txt'; t.textContent = text; box.appendChild(t);
@@ -578,7 +826,8 @@
     c.className = 'cutin on ' + type;
     const big = type === 'ichigeki' || type === 'kfull' || type === 'kintro';
     if (type === 'ichigeki' || type === 'kfull') panel.classList.add('shake');
-    cutTimer = setTimeout(() => { c.className = 'cutin'; panel.classList.remove('shake'); }, big ? 1500 : type[0] === 'k' ? 1000 : 650);
+    if (type === 'climax' || type === 'ichiY') panel.classList.add('shake');
+    cutTimer = setTimeout(() => { c.className = 'cutin'; panel.classList.remove('shake'); }, dur || (big ? 1500 : type[0] === 'k' ? 1000 : 650));
   }
   function cutinsOn() { return !(st.auto && Number($('pSpeed').value) >= 5); }
   let timer = null;
@@ -590,14 +839,15 @@
     clearTimeout(timer);
     if (on) tick();
   }
-  function tick() {
+  async function tick() {
     if (!st.auto) return;
     const sp = Number($('pSpeed').value);
     const wasNormal = st.mode === 'normal';
     const per = sp >= 5 ? (wasNormal ? 50 : 1) : 1;
     let first = false;
     for (let i = 0; i < per && !first; i++) {
-      first = step();
+      first = await step();
+      if (!st.auto) break;
       if (st.mode !== 'normal' && wasNormal) break;
     }
     render();
@@ -615,7 +865,15 @@
     if (st.justEnded) { st.justEnded = false; timer = setTimeout(tick, 2000); return; }
     timer = setTimeout(tick, first ? 900 : kiriyaNow ? Math.max(delay, 700) : delay);
   }
-  $('btnStep').addEventListener('click', () => { step(); render(); });
+  $('btnStep').addEventListener('click', async () => {
+    if (st.busy) { fastForward(); return; }
+    st.busy = true;
+    $('btnStep').classList.add('busy');
+    await step();
+    st.busy = false;
+    $('btnStep').classList.remove('busy');
+    render();
+  });
   $('btnAuto').addEventListener('click', () => setAuto(!st.auto));
   $('btnReset').addEventListener('click', () => { setAuto(false); reset(); });
   reset();
@@ -738,6 +996,9 @@
     ['キリヤ血戦', '1500個当選時の30%。1戦目勝利保証・2戦目以降70%・最大5戦'],
     ['上乗せ', '1〜4戦目：300個 30% / 1500個 70%。5戦目：4500個 30% / 4800個 70%'],
     ['スタサポ', '1段目1/2 → 2段目1/10でヘソ直行（約20発に1回・250発で約12.5回転）'],
+    ['リーチ信頼度', 'ノーマル0.01%・忘れません9.8%・シナリオ50.3%・バトル40%（推定）・クライマックス71.5%・全回転100%'],
+    ['予告信頼度', '我らが死神予告79.8%（一撃パターン88.7%）・シン＆レーナ予告78.6%・ヒロイン登場88.3%'],
+    ['保留信頼度', '金93.1%・赤50%・緑20%・青8%（赤・緑・青は推定）・虹100%'],
   ];
   $('specTable').innerHTML = rows.map((r) => '<tr><th style="width:30%">' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('');
 })();
