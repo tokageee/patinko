@@ -32,6 +32,8 @@
   .mode { display: flex; justify-content: space-between; align-items: baseline; }
   .mode .name { font-size: 16px; font-weight: 700; letter-spacing: .05em; }
   .mode .name.challenge { color: var(--gold); } .mode .name.op86 { color: var(--red2); }
+  .counter { text-align: center; margin-top: 10px; color: var(--muted); font-size: 12px; }
+  .counter b { display: block; color: var(--text); font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
   .reels { display: flex; justify-content: center; gap: 10px; margin: 16px 0 10px; }
   .reel { width: 64px; height: 80px; border-radius: 8px; background: #0a0b0d; border: 1px solid var(--line);
     display: grid; place-items: center; font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -116,6 +118,7 @@
     </div>
     <div class="panel" style="margin-top:12px">
       <div class="mode"><span class="name" id="modeName">通常時</span><span class="sub" id="modeSub">左打ち</span></div>
+      <div class="counter">回転数<b id="sCur">0</b></div>
       <div class="reels" id="reels"><div class="reel">8</div><div class="reel">6</div><div class="reel">1</div></div>
       <div class="battle" id="battle">
         <div class="side"><span class="lbl">味方</span><div class="units" id="allies"></div></div>
@@ -193,7 +196,7 @@
   const rng = Math.random;
   let st;
   function reset() {
-    st = { kn: 0, kres: [], ktotal: 0, kiriyaShow: false, mode: 'normal', balls: 0, invest: 0, spins: 0, allies: 5, enemies: 0, chain: 0, maxChain: 0,
+    st = { cur: 0, kn: 0, kres: [], ktotal: 0, kiriyaShow: false, mode: 'normal', balls: 0, invest: 0, spins: 0, allies: 5, enemies: 0, chain: 0, maxChain: 0,
       first: 0, hits: 0, auto: false, log: [] };
     $('log').innerHTML = '';
     $('msg').textContent = '';
@@ -203,7 +206,7 @@
   }
   function log(text, big) {
     const d = document.createElement('div');
-    d.innerHTML = '<span class="t">' + st.spins + '回転</span>' + text;
+    d.innerHTML = '<span class="t">' + st.cur + '回転（総' + st.spins + '）</span>' + text;
     if (big) d.className = 'big';
     $('log').prepend(d);
     while ($('log').children.length > 300) $('log').lastChild.remove();
@@ -241,6 +244,7 @@
     $('sProfit').textContent = yen(profit);
     $('sProfit').className = 'v ' + (profit > 0 ? 'plus' : profit < 0 ? 'minus' : '');
     $('sSpins').textContent = fmt(st.spins);
+    $('sCur').textContent = fmt(st.cur);
     $('sFirst').textContent = st.first;
     $('sHits').textContent = st.hits;
     $('sMaxChain').textContent = st.maxChain;
@@ -321,6 +325,7 @@
       while (st.balls < cost) { st.invest += 1000; st.balls += S.ballsPer1000; }
       st.balls -= cost;
       st.spins++;
+      st.cur++;
       st.kiriyaShow = false;
       $('flag').textContent = '';
       if (rng() < S.normalProb) {
@@ -331,6 +336,7 @@
         setReels([n, n, n], true);
         log('初当り！ ' + h.label + ' ' + fmt(h.payout) + '個', true);
         $('msg').textContent = h.label;
+        st.cur = 0;
         if (h.next === 'normal') endChain();
         else enterBattle(h.next);
         return true;
