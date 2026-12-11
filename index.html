@@ -313,6 +313,8 @@
         <label>回転率 <input type="number" id="pRate" value="18" step="0.5" min="12.5"> 回/1000円</label>
         <label>速さ <input type="range" id="pSpeed" min="1" max="5" value="3"></label>
         <label><input type="checkbox" id="pStop" checked> 初当りでオート停止</label>
+        <label><input type="checkbox" id="pSound"> 音を出す</label>
+        <label>先バレ音 <select id="pSnd"><option value="synth">合成</option><option value="rec">録音</option></select></label>
         <label>ギアバイブ <select id="pGear"><option value="normal">通常</option><option value="up">UP</option><option value="sup">超UP</option></select></label>
         <label>先バレ <select id="pSaki"><option value="off">OFF</option><option value="m86">86MODE</option><option value="shin">シンMODE</option><option value="lena">レーナMODE</option><option value="fred">フレデリカMODE</option><option value="duo">シン＆レーナMODE</option></select></label>
       </div>
@@ -631,6 +633,114 @@
     try { await W(1300); } finally { el.classList.remove('on'); panel.classList.remove('gshake'); }
   }
   $('pSaki').addEventListener('change', () => { try { localStorage.setItem('e86.saki', $('pSaki').value); } catch (e) {} });
+  // 効果音（「音を出す」をONにしたときだけ鳴らす）
+  const SOUNDS = { sakibare: 'sound/sakibare.mp3' };
+  const audioCache = {};
+  // ブラウザで合成する先バレ音（録音を解析：約990Hzの5連パルス → 1000→2090Hzへ上昇 → 2090Hzを伸ばして減衰、下で低音が下降）
+  function synthSakibare(c) {
+    const t0 = 0.12;
+    const out = c.createGain(); out.gain.value = 0.32;
+    const comp = c.createDynamicsCompressor();
+    out.connect(comp); comp.connect(c.destination);
+    const tone = (type, f, g) => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; const gg = c.createGain(); gg.gain.value = 0; o.connect(gg); gg.connect(out); return [o, gg]; };
+    // 1) 990Hz の5連パルス
+    const [p1, pg1] = tone('square', 990), [p2, pg2] = tone('triangle', 990);
+    for (let k = 0; k < 5; k++) {
+      const st0 = t0 + 0.1 * k;
+      for (const [gg, v] of [[pg1, 0.18], [pg2, 0.5]]) {
+        gg.gain.setValueAtTime(0.0001, st0);
+        gg.gain.linearRampToValueAtTime(v, st0 + 0.008);
+        gg.gain.setValueAtTime(v, st0 + 0.06);
+        gg.gain.linearRampToValueAtTime(0.0001, st0 + 0.085);
+      }
+    }
+    [p1, p2].forEach((o) => { o.start(t0); o.stop(t0 + 0.55); });
+    // 2) 上昇スイープ → 3) 2090Hzホールド
+    const ts = t0 + 0.55, te = ts + 1.05, tend = te + 1.2;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000; lp.connect(out);
+    const sw = c.createOscillator(); sw.type = 'sawtooth';
+    const sw2 = c.createOscillator(); sw2.type = 'sine';
+    const sg = c.createGain(); sg.gain.value = 0;
+    sw.connect(sg); sw2.connect(sg); sg.connect(lp);
+    for (const o of [sw, sw2]) {
+      o.frequency.setValueAtTime(1000, ts);
+      o.frequency.exponentialRampToValueAtTime(2090, te);
+      o.frequency.setValueAtTime(2090, te);
+    }
+    sw2.detune.value = 8;
+    const lfo = c.createOscillator(); lfo.frequency.value = 7; const lg = c.createGain(); lg.gain.value = 10;
+    lfo.connect(lg); lg.connect(sw.frequency); lg.connect(sw2.frequency);
+    sg.gain.setValueAtTime(0.0001, ts);
+    sg.gain.linearRampToValueAtTime(0.22, ts + 0.06);
+    sg.gain.setValueAtTime(0.22, te);
+    sg.gain.linearRampToValueAtTime(0.14, te + 0.3);
+    sg.gain.linearRampToValueAtTime(0.11, tend - 0.25);
+    sg.gain.exponentialRampToValueAtTime(0.0001, tend);
+    // 下で下降する低音（500→130→90Hz）
+    const [lo, lgn] = tone('sine', 500);
+    lo.frequency.setValueAtTime(500, ts);
+    lo.frequency.exponentialRampToValueAtTime(130, te);
+    lo.frequency.exponentialRampToValueAtTime(90, tend);
+    lgn.gain.setValueAtTime(0.0001, ts);
+    lgn.gain.linearRampToValueAtTime(0.35, ts + 0.1);
+    lgn.gain.linearRampToValueAtTime(0.18, te + 0.4);
+    lgn.gain.exponentialRampToValueAtTime(0.0001, tend);
+    [sw, sw2, lfo, lo].forEach((o) => { o.start(ts); o.stop(tend + 0.05); });
+  }
+  // 合成音は起動時に音声ファイル（WAV）へ書き出し、録音と同じ <audio> で鳴らす
+  // （iPhoneはマナーモード中、Web Audioの音を鳴らさないため）
+  function toWav(buf) {
+    const ch = buf.getChannelData(0), n = ch.length, sr = buf.sampleRate;
+    const dv = new DataView(new ArrayBuffer(44 + n * 2));
+    const w = (o, t) => { for (let i = 0; i < t.length; i++) dv.setUint8(o + i, t.charCodeAt(i)); };
+    w(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+    w(36, 'data'); dv.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) { const v = Math.max(-1, Math.min(1, ch[i])); dv.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true); }
+    return new Blob([dv], { type: 'audio/wav' });
+  }
+  (async () => {
+    try {
+      const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!OC) return;
+      const sr = 44100, c = new OC(1, Math.round(sr * 3.1), sr);
+      synthSakibare(c);
+      const buf = await c.startRendering();
+      SOUNDS.synth = URL.createObjectURL(toWav(buf));
+    } catch (e) {}
+  })();
+  function sound(name) {
+    if (!$('pSound').checked) return;
+    if (name === 'sakibare' && $('pSnd').value === 'synth') name = 'synth';
+    if (!SOUNDS[name]) return;
+    try {
+      const a = audioCache[name] || (audioCache[name] = new Audio(SOUNDS[name]));
+      a.currentTime = 0;
+      const pr = a.play();
+      if (pr && pr.catch) pr.catch(() => {});
+    } catch (e) {}
+  }
+  try { $('pSound').checked = localStorage.getItem('e86.sound') === '1'; } catch (e) {}
+  $('pSound').addEventListener('change', () => {
+    try { localStorage.setItem('e86.sound', $('pSound').checked ? '1' : '0'); } catch (e) {}
+    if ($('pSound').checked) {
+      // 最初のタップで両方の音を読み込んでおく（スマホの自動再生制限対策）
+      for (const k of ['sakibare', 'synth']) if (SOUNDS[k]) { const a = audioCache[k] || (audioCache[k] = new Audio(SOUNDS[k])); a.load(); }
+    }
+  });
+  try { const v = localStorage.getItem('e86.snd'); if (v) $('pSnd').value = v; } catch (e) {}
+  // 録音ファイルは非公開版にだけ置く。見つからなければ「録音」を選べなくして合成音にする
+  fetch(SOUNDS.sakibare, { method: 'HEAD' }).then((r) => { if (!r.ok) throw new Error(); }).catch(() => {
+    delete SOUNDS.sakibare;
+    const o = $('pSnd').querySelector('option[value="rec"]'); if (o) o.remove();
+    $('pSnd').value = 'synth';
+  });
+  // 選び直すとその音を1回鳴らす（聴き比べ用）
+  $('pSnd').addEventListener('change', () => {
+    try { localStorage.setItem('e86.snd', $('pSnd').value); } catch (e) {}
+    const was = $('pSound').checked; $('pSound').checked = true; sound('sakibare'); $('pSound').checked = was;
+  });
   const ENTRY_MODES = ['m86', 'shin', 'duo'];
   // 入賞時に告知した保留には白い縁を付ける
   function sbCls(q) { return q && q.saki && ENTRY_MODES.includes(q.saki.mode) ? ' sb' : ''; }
@@ -645,7 +755,7 @@
   const COLOR_JP = { blue: '青', green: '緑', purple: '紫', red: '赤', rainbow: '虹' };
   // 保留入賞時の告知
   async function entryAnnounce(sk, W) {
-    if (sk.mode === 'm86') await flashFx('m86', 'レギンレイヴフラッシュ', W, 800);
+    if (sk.mode === 'm86') { sound('sakibare'); await flashFx('m86', 'レギンレイヴフラッシュ', W, 800); }
     else if (sk.mode === 'shin' || sk.mode === 'duo') {
       cutin('yokoku', 'shinigami', 'シン', 'チャンスだ（1段階目）', 950 * speedFactor());
       await W(1000);
@@ -654,7 +764,8 @@
   // 当該変動での告知
   async function turnAnnounce(sk, W) {
     if (sk.pat === 's1' || sk.mode === 'm86' || sk.mode === 'fred') return;
-    if (sk.mode === 'shin' || sk.mode === 'duo') await flashFx('shin', '先フラ！（2段階目）', W, 800);
+    if (sk.mode === 'shin' || sk.mode === 'duo') { sound('sakibare'); await flashFx('shin', '先フラ！（2段階目）', W, 800); }
+    else if (sk.mode === 'lena') sound('sakibare');
     if (sk.mode === 'lena' || sk.mode === 'duo') await flashFx(sk.pat, COLOR_JP[sk.pat] + 'フラッシュ', W, 1300);
   }
   // フレデリカボタン：保留内にチャンス変動があれば先フラ
@@ -665,6 +776,7 @@
     const W = (ms) => new Promise((r) => setTimeout(r, ms));
     const targets = st.queue.filter((q) => q.saki && q.saki.mode === 'fred' && !q.fredShown);
     targets.forEach((q) => { q.fredShown = true; });
+    if (targets.length) sound('sakibare');
     if (targets.some((q) => q.saki.pat === 'fp')) {
       cutin('fredc', 'frederica', 'フレデリカ', '保留内にチャンス！', 900);
       await W(1000);
