@@ -60,6 +60,32 @@
   ];
   for (const h of HOLD) { h.missAll = miss(h.hit, h.rel); h.pMiss = h.missAll / anyReachMiss; }
 
+  // 先バレ（MODEカスタム）：保留が入った瞬間のレギンレイヴフラッシュ。ハズレ時はリーチ変動にだけ付ける
+  // 公表: 86MODE 47.7% / シン＆レーナMODEは2段階で最大約90%（赤フラッシュ）。それ以外は推定値
+  const SAKI = {
+    off: { name: 'OFF' },
+    m86: { name: '86MODE', rel: 0.477, hit: 0.45 },
+    shin: { name: 'シンMODE', rel: 0.65, hit: 0.30, estimated: true },
+    lena: { name: 'レーナMODE', rel: 0.35, hit: 0.55, estimated: true },
+    fred: { name: 'フレデリカMODE', rel: 0.75, hit: 0.22, estimated: true },
+    duo: { name: 'シン＆レーナMODE', rel: 0.55, hit: 0.50, red: { rel: 0.90, hit: 0.25 }, estimated: true },
+  };
+  for (const m of Object.values(SAKI)) {
+    if (!m.rel) continue;
+    m.pMiss = miss(m.hit, m.rel) / anyReachMiss;
+    if (m.red) { m.red.pMiss = miss(m.red.hit, m.red.rel) / anyReachMiss; m.redGivenFlashHit = m.red.hit / m.hit; m.redGivenFlashMiss = m.red.pMiss / m.pMiss; }
+  }
+  // 戻り値: null（なし） / 'flash' / 'red'
+  function sakibare(rng, mode, pl) {
+    const m = SAKI[mode];
+    if (!m || !m.rel) return null;
+    const isHit = !!pl.hit;
+    if (!isHit && !pl.reach) return null;
+    if (rng() >= (isHit ? m.hit : m.pMiss)) return null;
+    if (m.red && rng() < (isHit ? m.redGivenFlashHit : m.redGivenFlashMiss)) return 'red';
+    return 'flash';
+  }
+
   function pickBy(rng, rows, key) {
     let r = rng(), acc = 0;
     for (const row of rows) { acc += row[key]; if (r < acc) return row; }
@@ -93,5 +119,5 @@
     return { hit, reach: reachId, hold, yokoku, ichigeki, heroine, via };
   }
 
-  return { P, REACH, YOKOKU, ICHI, HEROINE, HOLD, plan, reachName: (id) => (REACH.find((r) => r.id === id) || {}).name };
+  return { P, REACH, YOKOKU, ICHI, HEROINE, HOLD, SAKI, sakibare, plan, reachName: (id) => (REACH.find((r) => r.id === id) || {}).name };
 });

@@ -166,6 +166,20 @@
   .cutin.climax .band img, .cutin.climax .band .ph, .cutin.ichiY .band img, .cutin.ichiY .band .ph { width: 150px; height: 150px; transform: none; box-shadow: 0 0 0 3px var(--gold), 0 0 40px rgba(227,179,65,.8); }
   .cutin.climax .band .txt, .cutin.ichiY .band .txt { transform: none; font-size: 40px; color: var(--gold); text-shadow: 0 0 18px rgba(255,90,99,.9); }
   .cutin.climax .band .sub2, .cutin.ichiY .band .sub2 { transform: none; }
+  .rflash { position: absolute; inset: 0; pointer-events: none; z-index: 4; opacity: 0; }
+  .rflash.go { animation: rf .9s ease-out; }
+  .rflash.m86 { background: radial-gradient(circle at 50% 45%, #fff, rgba(220,230,255,.6) 40%, transparent 75%); }
+  .rflash.shin { background: radial-gradient(circle at 50% 45%, #fff, rgba(255,120,120,.6) 40%, transparent 75%); }
+  .rflash.lena { background: radial-gradient(circle at 50% 45%, #fff, rgba(110,170,255,.65) 40%, transparent 75%); }
+  .rflash.fred { background: radial-gradient(circle at 50% 45%, #fff, rgba(255,205,120,.65) 40%, transparent 75%); }
+  .rflash.duo { background: radial-gradient(circle at 50% 45%, #fff, rgba(200,200,255,.6) 40%, transparent 75%); }
+  .rflash.red { background: radial-gradient(circle at 50% 45%, #fff, rgba(255,40,50,.85) 35%, rgba(120,0,10,.5) 70%, transparent 90%); }
+  .rflash.go.red { animation: rf 1.3s ease-out; }
+  .rflash span { position: absolute; left: 0; right: 0; top: 44%; text-align: center; font-weight: 900; font-size: clamp(18px, 5.5vw, 26px); letter-spacing: .1em; color: #111; text-shadow: 0 0 10px #fff; }
+  @keyframes rf { 0% { opacity: 0; } 12% { opacity: 1; } 55% { opacity: .9; } 100% { opacity: 0; } }
+  .hd.sb { box-shadow: 0 0 0 2px #fff, 0 0 8px rgba(255,255,255,.8); }
+  .hd.sb.sbred { box-shadow: 0 0 0 2px #ff3b45, 0 0 10px rgba(255,59,69,.9); }
+  select { background: #0a0b0d; border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 7px 8px; font-size: 14px; font-family: inherit; }
   .demo summary { cursor: pointer; color: var(--muted); font-size: 14px; font-weight: 600; min-height: 28px; }
   .demos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
   .demos button { min-height: 44px; border-radius: 8px; border: 1px solid var(--line); background: #22262d; color: var(--text); font-family: inherit; font-size: 13px; cursor: pointer; }
@@ -231,6 +245,7 @@
     </div>
     <div class="panel play" id="playPanel" style="margin-top:12px">
       <div class="cutin" id="cutin"><div class="band"></div></div>
+      <div class="rflash" id="rflash"><span>レギンレイヴフラッシュ</span></div>
       <div class="mode"><span class="name" id="modeName">通常時</span><span class="sub" id="modeSub">左打ち</span></div>
       <div class="counter">回転数<b id="sCur">0</b></div>
       <div class="banner" id="banner"></div>
@@ -265,6 +280,7 @@
         <label>回転率 <input type="number" id="pRate" value="18" step="0.5" min="12.5"> 回/1000円</label>
         <label>速さ <input type="range" id="pSpeed" min="1" max="5" value="3"></label>
         <label><input type="checkbox" id="pStop" checked> 初当りでオート停止</label>
+        <label>先バレ <select id="pSaki"><option value="off">OFF</option><option value="m86">86MODE</option><option value="shin">シンMODE</option><option value="lena">レーナMODE</option><option value="fred">フレデリカMODE</option><option value="duo">シン＆レーナMODE</option></select></label>
       </div>
     </div>
     <details class="panel demo">
@@ -556,14 +572,35 @@
     const plan = FX.plan(rng, hit);
     // 色付き保留の35%は入賞時から色が見える（先読み）。残りは後から保留変化
     const shown = plan.hold !== 'white' && rng() < 0.35 ? plan.hold : 'white';
-    return { hit, plan, shown };
+    const saki = FX.sakibare(rng, sakiMode(), plan);
+    return { hit, plan, shown, saki, sakiFrom: sakiMode() };
+  }
+  function sakiMode() { return ($('pSaki') && $('pSaki').value) || 'off'; }
+  try { const v = localStorage.getItem('e86.saki'); if (v) $('pSaki').value = v; } catch (e) {}
+  $('pSaki').addEventListener('change', () => { try { localStorage.setItem('e86.saki', $('pSaki').value); } catch (e) {} });
+  function sbCls(q) { return q && q.saki ? ' sb' + (q.saki === 'red' ? ' sbred' : '') : ''; }
+  async function regin(item, W) {
+    const el = $('rflash');
+    const red = item.saki === 'red';
+    el.className = 'rflash ' + item.sakiFrom;
+    void el.offsetWidth;
+    el.className = 'rflash go ' + item.sakiFrom;
+    el.querySelector('span').textContent = 'レギンレイヴフラッシュ';
+    if (red) {
+      await W(700);
+      el.className = 'rflash ' + 'red';
+      void el.offsetWidth;
+      el.className = 'rflash go red';
+      el.querySelector('span').textContent = '赤フラッシュ！';
+      await W(1100);
+    } else await W(700);
   }
   function renderHolds(cur) {
     const hc = $('hCur');
-    hc.className = 'hd cur' + (cur && cur.shown !== 'white' ? ' ' + cur.shown : '') + (cur ? '' : ' none');
+    hc.className = 'hd cur' + (cur && cur.shown !== 'white' ? ' ' + cur.shown : '') + (cur ? '' : ' none') + sbCls(cur);
     hc.style.visibility = cur ? '' : 'hidden';
     const ds = $('holds').querySelectorAll('.hd:not(.cur)');
-    ds.forEach((d, i) => { const q = st.queue[i]; d.className = 'hd' + (q && q.shown !== 'white' ? ' ' + q.shown : ''); });
+    ds.forEach((d, i) => { const q = st.queue[i]; d.className = 'hd' + (q && q.shown !== 'white' ? ' ' + q.shown : '') + sbCls(q); });
   }
   function holdPop(el, color) { el.classList.remove('chg'); void el.offsetWidth; el.className = el.className.replace(/ (blue|green|red|gold|rainbow)/g, '') + ' ' + color + ' chg'; }
   function banner(text, cls) { $('banner').innerHTML = text ? '<span class="' + cls + '">' + text + '</span>' : ''; }
@@ -612,12 +649,15 @@
     if (R === L) R = (R % 9) + 1;
     return [L, 1 + Math.floor(rng() * 9), R];
   }
-  async function playSpin(item, fin) {
+  async function playSpin(item, fin, entered) {
     const f = speedFactor();
     const myGen = gen;
     const W = async (ms) => { if (gen !== myGen) throw new Error('abort'); await sleep(ms * f); if (gen !== myGen) throw new Error('abort'); };
     const p = item.plan;
     banner('', '');
+    const rf = st.forceRegin; st.forceRegin = null;
+    if (rf) await regin(rf, W);
+    else if (entered && entered.saki) await regin(entered, W);
     [0, 1, 2].forEach(spinReel);
     // 当該保留の保留変化
     if (item.shown === 'white' && p.hold !== 'white') {
@@ -709,7 +749,7 @@
     const fin = finalReels(item);
     const myGen = gen;
     if (anim) {
-      try { await playSpin(item, fin); } catch (e) { return false; }
+      try { await playSpin(item, fin, st.queue[st.queue.length - 1]); } catch (e) { return false; }
       ff = false;
     }
     if (gen !== myGen) return false;
@@ -739,15 +779,18 @@
     ['死神予告 ハズレ', null, { reach: 'scenario', yokoku: ['shinigami'], hold: 'green' }],
     ['忘れませんリーチ', null, { reach: 'wasure', hold: 'blue' }],
     ['ノーマルリーチ', null, { reach: 'normal', hold: 'white' }],
+    ['先バレ 赤フラッシュ 当り', '86A', { reach: 'climax', via: 'battle', hold: 'red' }, { saki: 'red', sakiFrom: 'duo' }],
+    ['先バレ 86MODE ハズレ', null, { reach: 'battle', hold: 'white' }, { saki: 'flash', sakiFrom: 'm86' }],
   ];
   $('demos').innerHTML = DEMOS.map((d, i) => '<button data-i="' + i + '">' + d[0] + '</button>').join('');
   $('demos').addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b || st.busy || st.auto || st.mode !== 'normal') return;
-    const [, hitId, ov] = DEMOS[Number(b.dataset.i)];
+    const [, hitId, ov, rf] = DEMOS[Number(b.dataset.i)];
+    st.forceRegin = rf || null;
     const hit = hitId ? S.heso.find((h) => h.id === hitId) : null;
     const plan = Object.assign({ hit, reach: null, hold: 'white', yokoku: [], ichigeki: false, heroine: false, via: null }, ov, { hit });
-    st.queue[0] = { hit, plan, shown: 'white' };
+    st.queue[0] = { hit, plan, shown: 'white', saki: null };
     $('playPanel').scrollIntoView({ behavior: 'smooth', block: 'center' });
     $('btnStep').click();
   });
@@ -998,6 +1041,7 @@
     ['スタサポ', '1段目1/2 → 2段目1/10でヘソ直行（約20発に1回・250発で約12.5回転）'],
     ['リーチ信頼度', 'ノーマル0.01%・忘れません9.8%・シナリオ50.3%・バトル40%（推定）・クライマックス71.5%・全回転100%'],
     ['予告信頼度', '我らが死神予告79.8%（一撃パターン88.7%）・シン＆レーナ予告78.6%・ヒロイン登場88.3%'],
+    ['先バレ', '86MODE 47.7%・シン＆レーナMODE 赤フラッシュ約90%（公表）。シン65%・レーナ35%・フレデリカ75%・シン＆レーナの白55%は推定'],
     ['保留信頼度', '金93.1%・赤50%・緑20%・青8%（赤・緑・青は推定）・虹100%'],
   ];
   $('specTable').innerHTML = rows.map((r) => '<tr><th style="width:30%">' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('');
