@@ -180,6 +180,13 @@
   .rflash.purple { background: radial-gradient(circle at 50% 45%, #fff, rgba(160,70,230,.85) 35%, rgba(60,10,100,.5) 70%, transparent 90%); }
   .rflash.rainbow { background: conic-gradient(from 0deg at 50% 45%, rgba(255,77,77,.85), rgba(255,184,77,.85), rgba(255,249,77,.85), rgba(77,255,136,.85), rgba(77,184,255,.85), rgba(184,77,255,.85), rgba(255,77,77,.85)); }
   .rflash.go.blue, .rflash.go.green, .rflash.go.purple, .rflash.go.rainbow { animation: rf 1.3s ease-out; }
+  .cutin.fredc .band { background: linear-gradient(90deg, #3a0b2c, #e0559b 50%, #3a0b2c); animation: inL .45s ease-out; }
+  .cutin.fredp { background: #000; animation: flash 1.4s; }
+  .cutin.fredp .band { top: 46%; height: 220px; flex-direction: column; gap: 6px; transform: translateY(-50%); background: none; animation: zoom .6s ease-out; }
+  .cutin.fredp .band img, .cutin.fredp .band .ph { width: 150px; height: 150px; transform: none; box-shadow: 0 0 0 3px #fff, 0 0 40px rgba(255,120,200,.9); }
+  .cutin.fredp .band .txt { transform: none; font-size: 44px; background: linear-gradient(90deg, #ff4d4d, #ffb84d, #fff94d, #4dff88, #4db8ff, #b84dff); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
+  .cutin.fredp .band .sub2 { transform: none; }
+  .rflash span:empty { display: none; }
   #btnFred { display: none; background: #6b2a5a; border-color: #a2458b; }
   #btnFred.on { display: block; }
   .rflash span { position: absolute; left: 50%; transform: translateX(-50%); top: 40%; white-space: nowrap; padding: 4px 12px; border-radius: 8px; background: rgba(255,255,255,.88); text-align: center; font-weight: 900; font-size: clamp(18px, 5.5vw, 26px); letter-spacing: .1em; color: #111; text-shadow: 0 0 10px #fff; }
@@ -365,6 +372,7 @@
     woman: { src: 'img/tank_woman.png', alt: '戦車（女）' },
     tank: { src: 'img/tank.png', alt: '敵戦車' },
     kiriya: { src: 'img/kiriya.png', alt: 'キリヤ' },
+    frederica: { src: 'img/frederica.png', alt: 'フレデリカ' },
   };
   // 画像。読み込めなければ文字の代役に差し替える
   function pic(key, cls) {
@@ -622,9 +630,14 @@
     const targets = st.queue.filter((q) => q.saki && q.saki.mode === 'fred' && !q.fredShown);
     targets.forEach((q) => { q.fredShown = true; });
     if (targets.some((q) => q.saki.pat === 'fp')) {
-      await flashFx('fred', 'フレデリカ：先フラ！', W, 800);
-      await flashFx('rainbow', 'プレミアム！', W, 1300);
-    } else if (targets.length) await flashFx('fred', 'フレデリカ：保留内にチャンス！', W, 900);
+      cutin('fredc', 'frederica', 'フレデリカ', '保留内にチャンス！', 900);
+      await W(1000);
+      cutin('fredp', 'frederica', 'プレミアム！', '大当り濃厚', 1500);
+      await flashFx('rainbow', '', W, 1300);
+    } else if (targets.length) {
+      cutin('fredc', 'frederica', 'フレデリカ', '保留内にチャンス！', 1000);
+      await W(1000);
+    }
     else { const b = $('banner'); if (!st.busy) banner('フレデリカ：……', 'reach'); await W(500); if (!st.busy) banner('', ''); }
     fredBusy = false;
   });
@@ -910,7 +923,7 @@
     void c.offsetWidth;
     band.innerHTML = '';
     [].concat(key).forEach((k) => band.appendChild(pic(k)));
-    const big0 = type === 'ichigeki' || type === 'kfull' || type === 'kintro' || type === 'climax' || type === 'ichiY';
+    const big0 = ['ichigeki', 'kfull', 'kintro', 'climax', 'ichiY', 'fredp'].includes(type);
     const box = big0 ? band : document.createElement('div');
     if (!big0) { box.className = 'tbox'; band.appendChild(box); }
     const t = document.createElement('div'); t.className = 'txt'; t.textContent = text; box.appendChild(t);
