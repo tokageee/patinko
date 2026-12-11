@@ -180,6 +180,9 @@
   .rflash.purple { background: radial-gradient(circle at 50% 45%, #fff, rgba(160,70,230,.85) 35%, rgba(60,10,100,.5) 70%, transparent 90%); }
   .rflash.rainbow { background: conic-gradient(from 0deg at 50% 45%, rgba(255,77,77,.85), rgba(255,184,77,.85), rgba(255,249,77,.85), rgba(77,255,136,.85), rgba(77,184,255,.85), rgba(184,77,255,.85), rgba(255,77,77,.85)); }
   .rflash.go.blue, .rflash.go.green, .rflash.go.purple, .rflash.go.rainbow { animation: rf 1.3s ease-out; }
+  .cutin .vsrow { display: flex; align-items: center; gap: 10px; }
+  .cutin .vsrow img, .cutin .vsrow .ph { width: 120px !important; height: 120px !important; background: #f3efe6; border-radius: 10px; }
+  .cutin .vsrow b { font-size: 34px; font-weight: 900; font-style: italic; color: var(--red2); text-shadow: 0 0 12px rgba(255,90,99,.8); }
   .cutin.fredc .band { background: linear-gradient(90deg, #3a0b2c, #e0559b 50%, #3a0b2c); animation: inL .45s ease-out; }
   .cutin.fredp { background: #000; animation: flash 1.4s; }
   .cutin.fredp .band { top: 46%; height: 220px; flex-direction: column; gap: 6px; transform: translateY(-50%); background: none; animation: zoom .6s ease-out; }
@@ -373,6 +376,7 @@
     tank: { src: 'img/tank.png', alt: '敵戦車' },
     kiriya: { src: 'img/kiriya.png', alt: 'キリヤ' },
     frederica: { src: 'img/frederica.png', alt: 'フレデリカ' },
+    repfoe: { src: 'img/republic_foe.png', alt: '共和国の敵' },
   };
   // 画像。読み込めなければ文字の代役に差し替える
   function pic(key, cls) {
@@ -748,7 +752,7 @@
     $('reels').children[2].classList.add('tenpai');
     banner('リーチ！', 'reach');
     await W(800);
-    const stageMan = st.stage === 0 ? 'man' : 'shinigami';
+    const foe = st.stage === 0 ? 'repfoe' : 'kiriya'; // クライマックスの敵：共和国 / 連邦
     async function scenario(t) { banner('シナリオリーチ', 'scenario'); await W(t); }
     async function battle(t) {
       banner('バトルリーチ', 'battle');
@@ -764,10 +768,14 @@
       case 'battle': await battle(900); break;
       case 'climax':
         if (p.via === 'battle') await battle(300); else await scenario(1100);
-        cutin('climax', stageMan, 'クライマックス', 'リーチ発展', 1400 * f);
-        await W(1500);
+        cutin('climax', ['shinigami', foe], 'クライマックス', st.stage === 0 ? 'FIRST HALF 決戦' : 'SECOND HALF 決戦', 1500 * f);
+        await W(1600);
         banner('クライマックスリーチ', 'climax');
-        await W(2000);
+        await W(1800);
+        // 決着
+        if (item.hit) cutin('kwin', 'shinigami', '撃破！', '', 1000 * f);
+        else cutin('klose', foe, '敗北…', '', 1000 * f);
+        await W(1000);
         break;
     }
     if (gen !== myGen) return;
@@ -922,8 +930,13 @@
     panel.classList.remove('shake');
     void c.offsetWidth;
     band.innerHTML = '';
-    [].concat(key).forEach((k) => band.appendChild(pic(k)));
     const big0 = ['ichigeki', 'kfull', 'kintro', 'climax', 'ichiY', 'fredp'].includes(type);
+    const keys = [].concat(key);
+    if (big0 && keys.length > 1) {
+      const row = document.createElement('div'); row.className = 'vsrow';
+      keys.forEach((k, i) => { if (i) { const v = document.createElement('b'); v.textContent = 'VS'; row.appendChild(v); } row.appendChild(pic(k)); });
+      band.appendChild(row);
+    } else keys.forEach((k) => band.appendChild(pic(k)));
     const box = big0 ? band : document.createElement('div');
     if (!big0) { box.className = 'tbox'; band.appendChild(box); }
     const t = document.createElement('div'); t.className = 'txt'; t.textContent = text; box.appendChild(t);
