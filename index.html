@@ -32,6 +32,12 @@
   .mode { display: flex; justify-content: space-between; align-items: baseline; }
   .mode .name { font-size: 16px; font-weight: 700; letter-spacing: .05em; }
   .mode .name.challenge { color: var(--gold); } .mode .name.op86 { color: var(--red2); }
+  .result { display: none; margin: 12px 0 4px; padding: 12px; border-radius: 10px; text-align: center;
+    border: 1px solid var(--red); background: rgba(216,50,60,.08); }
+  .result.on { display: block; }
+  .result .h { font-size: 13px; color: var(--red2); font-weight: 700; letter-spacing: .08em; }
+  .result .big { font-size: 32px; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; line-height: 1.2; margin-top: 4px; }
+  .result .s { font-size: 12px; color: var(--muted); margin-top: 2px; }
   .counter { text-align: center; margin-top: 10px; color: var(--muted); font-size: 12px; }
   .counter b { display: block; color: var(--text); font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
   .reels { display: flex; justify-content: center; gap: 10px; margin: 16px 0 10px; }
@@ -129,6 +135,11 @@
         <div class="kslots" id="kslots"></div>
         <div class="ktotal">1500BONUS＋上乗せ　合計 <b id="ktotal">0</b> 個</div>
       </div>
+      <div class="result" id="result">
+        <div class="h" id="rHead">RUSH終了</div>
+        <div class="big" id="rPay">0個</div>
+        <div class="s" id="rSub"></div>
+      </div>
       <div class="msg" id="msg"></div>
       <div class="controls" style="margin-top:12px">
         <button class="b primary" id="btnStep">1回転</button>
@@ -143,7 +154,7 @@
     </div>
     <div class="panel">
       <h2>履歴</h2>
-      <div class="row" style="margin:0 0 8px">初当り <b id="sFirst" style="color:var(--text)">0</b> 回・大当り <b id="sHits" style="color:var(--text)">0</b> 回・最大 <b id="sMaxChain" style="color:var(--text)">0</b> 連</div>
+      <div class="row" style="margin:0 0 8px">初当り <b id="sFirst" style="color:var(--text)">0</b> 回・大当り <b id="sHits" style="color:var(--text)">0</b> 回・最大 <b id="sMaxChain" style="color:var(--text)">0</b> 連・最大獲得 <b id="sMaxRush" style="color:var(--text)">0</b> 個</div>
       <div class="log" id="log"></div>
     </div>
   </section>
@@ -196,11 +207,12 @@
   const rng = Math.random;
   let st;
   function reset() {
-    st = { cur: 0, kn: 0, kres: [], ktotal: 0, kiriyaShow: false, mode: 'normal', balls: 0, invest: 0, spins: 0, allies: 5, enemies: 0, chain: 0, maxChain: 0,
+    st = { rushPay: 0, rush: false, maxRush: 0, cur: 0, kn: 0, kres: [], ktotal: 0, kiriyaShow: false, mode: 'normal', balls: 0, invest: 0, spins: 0, allies: 5, enemies: 0, chain: 0, maxChain: 0,
       first: 0, hits: 0, auto: false, log: [] };
     $('log').innerHTML = '';
     $('msg').textContent = '';
     $('flag').textContent = '';
+    $('result').classList.remove('on');
     setReels([8, 6, 1], false);
     render();
   }
@@ -248,6 +260,7 @@
     $('sFirst').textContent = st.first;
     $('sHits').textContent = st.hits;
     $('sMaxChain').textContent = st.maxChain;
+    $('sMaxRush').textContent = fmt(st.maxRush);
   }
   function renderKiriya() {
     const slots = [];
@@ -268,19 +281,33 @@
     return [a, b, c];
   }
   function award(payout, label) {
+    st.rushPay += payout;
     st.balls += payout * O.roundRetention;
     st.hits++;
     st.chain++;
     st.maxChain = Math.max(st.maxChain, st.chain);
   }
   function enterBattle(mode) {
+    st.rush = true;
+    if (mode === 'op86') st.lt = true;
     st.mode = mode;
     st.allies = S.allies;
     st.enemies = S.enemies[mode];
   }
   function endChain() {
-    if (st.chain > 0) log('一連終了：' + st.chain + '連');
+    if (st.chain > 0) log('一連終了：' + st.chain + '連・獲得 ' + fmt(st.rushPay) + '個', st.rush);
+    if (st.rush) {
+      $('rHead').textContent = st.lt ? 'RUSH終了' : '突破チャレンジ失敗';
+      $('rPay').textContent = fmt(st.rushPay) + '個';
+      $('rSub').textContent = st.chain + '連・実獲得 約' + fmt(st.rushPay * O.roundRetention) + '個（初当り含む）';
+      $('result').classList.add('on');
+      st.justEnded = true;
+      st.maxRush = Math.max(st.maxRush, st.rushPay);
+    }
     st.chain = 0;
+    st.rushPay = 0;
+    st.rush = false;
+    st.lt = false;
     st.mode = 'normal';
   }
   function densupHit(viaLJ) {
@@ -305,6 +332,7 @@
     if (k.win) {
       st.balls += k.add * O.roundRetention;
       st.ktotal += k.add;
+      st.rushPay += k.add;
       log('キリヤ血戦 ' + k.n + '戦目：勝利 +' + fmt(k.add) + '個', true);
       $('msg').textContent = k.n + '戦目 勝利！ +' + fmt(k.add) + '個';
     } else {
@@ -326,6 +354,7 @@
       st.balls -= cost;
       st.spins++;
       st.cur++;
+      $('result').classList.remove('on');
       st.kiriyaShow = false;
       $('flag').textContent = '';
       if (rng() < S.normalProb) {
@@ -393,6 +422,7 @@
     if (first && $('pStop').checked) { setAuto(false); return; }
     const delay = [0, 400, 180, 60, 15, 0][sp];
     const kiriyaNow = st.mode === 'kiriya' || st.kiriyaShow;
+    if (st.justEnded) { st.justEnded = false; timer = setTimeout(tick, 2000); return; }
     timer = setTimeout(tick, first ? 900 : kiriyaNow ? Math.max(delay, 700) : delay);
   }
   $('btnStep').addEventListener('click', () => { step(); render(); });
