@@ -13,7 +13,12 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text);
     font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; font-size: 15px; }
-  header { padding: 14px 16px 0; max-width: 760px; margin: 0 auto; }
+  header { padding: 14px 16px 0; max-width: 760px; margin: 0 auto; position: relative; }
+  header h1, header .sub { padding: 0 64px; text-align: center; }
+  .corner { position: absolute; top: 8px; width: 58px; height: 58px; object-fit: contain; }
+  .corner.l { left: 8px; } .corner.r { right: 8px; }
+  .ph { display: grid; place-items: center; text-align: center; font-size: 10px; line-height: 1.2; color: var(--muted);
+    border: 1px dashed var(--line); border-radius: 8px; }
   h1 { font-size: 18px; margin: 0 0 2px; letter-spacing: .04em; }
   h1 b { color: var(--red2); }
   .sub { color: var(--muted); font-size: 12px; }
@@ -47,12 +52,38 @@
   .battle { display: none; margin: 10px 0; }
   .battle.on { display: block; }
   .side { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
-  .side .lbl { width: 46px; color: var(--muted); font-size: 12px; }
+  .side .lbl { width: 34px; flex: none; color: var(--muted); font-size: 12px; }
   .units { display: flex; gap: 6px; }
-  .u { width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--line); display: grid; place-items: center; font-size: 12px; }
-  .u.ally { background: #10314f; color: var(--blue); border-color: #1d4f7c; }
-  .u.enemy { background: #4a1418; color: var(--red2); border-color: #7a222a; }
-  .u.dead { background: transparent; color: #444; border-style: dashed; }
+  .units { flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .u { aspect-ratio: 1; max-width: 64px; border-radius: 8px; border: 1px solid var(--line); display: grid; place-items: center;
+    overflow: hidden; position: relative; background: #f3efe6; transition: opacity .3s, filter .3s; }
+  .u img, .u .ph { width: 100%; height: 100%; object-fit: contain; border: 0; }
+  .u.ally { border-color: #1d4f7c; box-shadow: inset 0 0 0 2px #2b6cb0; }
+  .u.enemy { border-color: #7a222a; box-shadow: inset 0 0 0 2px #b8323b; }
+  .u.dead { opacity: .22; filter: grayscale(1); box-shadow: none; }
+  .u.dead::after { content: '×'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 34px; color: #000; font-weight: 800; }
+  .u.front { outline: 2px solid var(--gold); outline-offset: 1px; }
+  .panel.play { position: relative; overflow: hidden; }
+  .cutin { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 5; }
+  .cutin.on { display: block; }
+  .cutin .band { position: absolute; left: -10%; right: -10%; top: 38%; height: 130px; transform: translateY(-50%) skewY(-6deg);
+    display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .cutin .band img, .cutin .band .ph { width: 120px; height: 120px; object-fit: contain; transform: skewY(6deg); background: #f3efe6; border-radius: 10px; }
+  .cutin .band .txt { transform: skewY(6deg); font-size: 34px; font-weight: 900; letter-spacing: .06em; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.5); }
+  .cutin.attack .band { background: linear-gradient(90deg, #0b2a4a, #1e5fa8 50%, #0b2a4a); animation: inL .5s ease-out; }
+  .cutin.hit .band { background: linear-gradient(90deg, #4a0b10, #b8323b 50%, #4a0b10); animation: inR .5s ease-out; }
+  .cutin.ichigeki { background: #000; animation: flash 1.4s; }
+  .cutin.ichigeki .band { top: 46%; height: 220px; flex-direction: column; gap: 6px; transform: translateY(-50%); background: none; animation: zoom .6s ease-out; }
+  .cutin.ichigeki .band img, .cutin.ichigeki .band .ph { width: 150px; height: 150px; transform: none; box-shadow: 0 0 0 3px var(--gold), 0 0 40px rgba(227,179,65,.7); }
+  .cutin.ichigeki .band .txt { transform: none; font-size: 56px; color: var(--gold); text-shadow: 0 0 18px rgba(255,90,99,.9); }
+  .cutin.ichigeki .band .sub2 { color: #fff; font-size: 15px; font-weight: 700; letter-spacing: .1em; }
+  .panel.shake { animation: shake .45s; }
+  @keyframes inL { from { transform: translate(-110%, -50%) skewY(-6deg); } to { transform: translate(0, -50%) skewY(-6deg); } }
+  @keyframes inR { from { transform: translate(110%, -50%) skewY(-6deg); } to { transform: translate(0, -50%) skewY(-6deg); } }
+  @keyframes zoom { from { transform: translateY(-50%) scale(2.4); opacity: 0; } to { transform: translateY(-50%) scale(1); opacity: 1; } }
+  @keyframes flash { 0% { background: #fff; } 8% { background: #b8000d; } 20%, 100% { background: rgba(0,0,0,.88); } }
+  @keyframes shake { 0%,100% { transform: none; } 20% { transform: translate(-6px, 3px); } 40% { transform: translate(6px, -3px); } 60% { transform: translate(-4px, 2px); } 80% { transform: translate(3px, -1px); } }
+  @media (prefers-reduced-motion: reduce) { .cutin *, .cutin, .panel.shake { animation: none !important; } }
   .flag { text-align: center; min-height: 26px; font-weight: 700; font-size: 16px; margin-top: 6px; }
   .flag.attack { color: var(--blue); } .flag.hit { color: var(--red2); } .flag.ichigeki { color: var(--gold); } .flag.none { color: var(--muted); }
   .kbox { display: none; margin: 10px 0; }
@@ -105,6 +136,7 @@
 </head>
 <body>
 <header>
+  <span id="cornerL"></span><span id="cornerR"></span>
   <h1><b>e86</b>-エイティシックス- スペック再現シミュレーター</h1>
   <div class="sub">1/239.1・LT継続約79%・フラグ管理バトルシステム</div>
   <nav>
@@ -122,7 +154,8 @@
       <div class="stat"><div class="k">収支</div><div class="v" id="sProfit">0円</div></div>
       <div class="stat"><div class="k">総回転</div><div class="v" id="sSpins">0</div></div>
     </div>
-    <div class="panel" style="margin-top:12px">
+    <div class="panel play" id="playPanel" style="margin-top:12px">
+      <div class="cutin" id="cutin"><div class="band"></div></div>
       <div class="mode"><span class="name" id="modeName">通常時</span><span class="sub" id="modeSub">左打ち</span></div>
       <div class="counter">回転数<b id="sCur">0</b></div>
       <div class="reels" id="reels"><div class="reel">8</div><div class="reel">6</div><div class="reel">1</div></div>
@@ -202,6 +235,28 @@
     document.querySelectorAll('main section').forEach((s) => s.classList.toggle('on', s.id === b.dataset.tab));
   }));
 
+  // ================= 画像（いらすとや） =================
+  const B = 'https://blogger.googleusercontent.com/img/b/R29vZ2xl/';
+  const IMG = {
+    shinigami: { src: B + 'AVvXsEhvZlpWk9Jqk1T16VYWNLMF5bw8jA_EjEnM6ME73xySEboL3xnzppOWFSv9_8OZr3zRqXGmN8GFqpfe0dWreKKggdB4KE_KudGxV99AL4MzQQogUq_zrO4ntbZlLUFPvKluHhzt_hf78Xe1/s450/shinigami.png', alt: '死神' },
+    operator: { src: B + 'AVvXsEi-Q82Qkn1Ia5YBdIKT_1zXz3uhw5N_kDIZz7fC5f5CsnJNHcQqTdvXEhK8_G6Ora0K4fcSqc8CVKY7A_0MJi-v9m9Ho0IWPtmpIQaiulYAk4p3lQrK4MNqpuQy9m3hQUd9h2nVUN9Vo73z/s400/job_telephone_operator_woman_majime.png', alt: 'オペレーター' },
+    man: { src: B + 'AVvXsEiVdE2kMMLuGH9xTKcM1nmuUayHsJt2D-9eMvRDnIKv1Iak_ZI-dKuzoFoGR14Yq97a1ulRfUfoCjgWKUTJvbSbVTZYZOzi9rx511FrbJzEsQW8VRy9gjCGXtn1kk10qEmzNaUUwC-CACGr/s450/war_sensya_man.png', alt: '戦車（男）' },
+    woman: { src: B + 'AVvXsEiOsvNO4y8lLq-GEDIEX2Zfj2zO0WEeu43vabUuiNeUGQGlvqaGzY2n7CHtP9GCCbglPdRZJAzbslOMuhGt-9eKK6DtyUsuNtfsIfGglQViUbEE9AxCRJ_dhaWDpKK9bRnHv06FdH_Fzg51/s450/war_sensya_woman.png', alt: '戦車（女）' },
+    tank: { src: B + 'AVvXsEhuAKSwbENnF-pxlYPuEcduqFnB9TyG5Cr9IRr3hx014z5VwznbGstPEEd3gxPtr7w8lQ8gUJxQg_d5VKmhAAz-dO0jrV56uSzpVbhEwGEOd-NTPJO-TNfmntroarh7tQvPwE10PvQEsj_Y/s450/war_sensya_noman.png', alt: '敵戦車' },
+  };
+  // 画像。読み込めなければ文字の代役に差し替える
+  function pic(key, cls) {
+    const i = document.createElement('img');
+    i.src = IMG[key].src; i.alt = IMG[key].alt; i.loading = 'eager'; i.referrerPolicy = 'no-referrer';
+    if (cls) i.className = cls;
+    i.onerror = () => { const d = document.createElement('div'); d.className = 'ph ' + (cls || ''); d.textContent = IMG[key].alt; i.replaceWith(d); };
+    return i;
+  }
+  $('cornerL').replaceWith(pic('shinigami', 'corner l'));
+  $('cornerR').replaceWith(pic('operator', 'corner r'));
+  // 味方の並び（左→右）。被弾は右端から離脱、攻撃は右端のキャラが行う
+  const ALLY_ORDER = ['shinigami', 'man', 'woman', 'man', 'woman'];
+
   // ================= 遊技 =================
   const S = E86.SPEC, O = E86.DEFAULT_OPTS;
   const rng = Math.random;
@@ -231,8 +286,8 @@
     el.innerHTML = '';
     for (let i = 0; i < total; i++) {
       const u = document.createElement('div');
-      u.className = 'u ' + (i < alive ? cls : 'dead');
-      u.textContent = i < alive ? (cls === 'ally' ? '◆' : '✕') : '';
+      u.className = 'u ' + cls + (i < alive ? '' : ' dead') + (cls === 'ally' && i === alive - 1 ? ' front' : '');
+      u.appendChild(pic(cls === 'ally' ? ALLY_ORDER[i] : 'tank'));
       el.appendChild(u);
     }
   }
@@ -383,10 +438,22 @@
     const fl = $('flag');
     fl.className = 'flag ' + f;
     $('msg').textContent = '';
-    if (f === 'ichigeki') { fl.textContent = '一撃フラグ！'; st.enemies = 0; }
-    else if (f === 'attack') { fl.textContent = '攻撃フラグ：敵1機撃破'; st.enemies--; }
-    else if (f === 'hit') { fl.textContent = '被弾フラグ：味方1人離脱'; st.allies--; }
-    else fl.textContent = '―';
+    const front = ALLY_ORDER[st.allies - 1];
+    const show = cutinsOn();
+    if (f === 'ichigeki') {
+      fl.textContent = '一撃フラグ！ 敵部隊殲滅';
+      if (show) cutin('ichigeki', 'shinigami', '一撃', '敵 ' + st.enemies + '機 一斉撃破');
+      st.enemies = 0;
+    } else if (f === 'attack') {
+      fl.textContent = '攻撃フラグ：敵1機撃破';
+      if (show) cutin('attack', front, '攻撃！');
+      st.enemies--;
+    } else if (f === 'hit') {
+      fl.textContent = '被弾フラグ：味方1人離脱';
+      if (show) cutin('hit', 'tank', '被弾！');
+      st.allies--;
+    } else fl.textContent = '―';
+    st.lastFlag = f;
     if (st.enemies === 0) { setReels([8, 6, 8], true); densupHit(false); }
     else if (st.allies === 0) {
       const mode = st.mode;
@@ -400,6 +467,22 @@
     }
     return false;
   }
+  let cutTimer = null;
+  function cutin(type, key, text, sub) {
+    const c = $('cutin'), band = c.querySelector('.band'), panel = $('playPanel');
+    clearTimeout(cutTimer);
+    c.className = 'cutin';
+    panel.classList.remove('shake');
+    void c.offsetWidth;
+    band.innerHTML = '';
+    band.appendChild(pic(key));
+    const t = document.createElement('div'); t.className = 'txt'; t.textContent = text; band.appendChild(t);
+    if (sub) { const s2 = document.createElement('div'); s2.className = 'sub2'; s2.textContent = sub; band.appendChild(s2); }
+    c.className = 'cutin on ' + type;
+    if (type === 'ichigeki') panel.classList.add('shake');
+    cutTimer = setTimeout(() => { c.className = 'cutin'; panel.classList.remove('shake'); }, type === 'ichigeki' ? 1500 : 650);
+  }
+  function cutinsOn() { return !(st.auto && Number($('pSpeed').value) >= 5); }
   let timer = null;
   function setAuto(on) {
     st.auto = on;
@@ -423,6 +506,14 @@
     if (first && $('pStop').checked) { setAuto(false); return; }
     const delay = [0, 400, 180, 60, 15, 0][sp];
     const kiriyaNow = st.mode === 'kiriya' || st.kiriyaShow;
+    if (sp < 5 && st.lastFlag && st.lastFlag !== 'none') {
+      const wait = st.lastFlag === 'ichigeki' ? 1700 : Math.max(delay, 750);
+      st.lastFlag = null;
+      timer = setTimeout(tick, st.justEnded ? Math.max(wait, 2000) : wait);
+      st.justEnded = false;
+      return;
+    }
+    st.lastFlag = null;
     if (st.justEnded) { st.justEnded = false; timer = setTimeout(tick, 2000); return; }
     timer = setTimeout(tick, first ? 900 : kiriyaNow ? Math.max(delay, 700) : delay);
   }
