@@ -638,54 +638,71 @@
   const audioCache = {};
   // ブラウザで合成する先バレ音（録音を解析：約990Hzの5連パルス → 1000→2090Hzへ上昇 → 2090Hzを伸ばして減衰、下で低音が下降）
   function synthSakibare(c) {
-    const t0 = 0.12;
-    const out = c.createGain(); out.gain.value = 0.32;
-    const comp = c.createDynamicsCompressor();
+    // 録音の解析結果に合わせて組み立て
+    //  A 0.15-0.70秒：990Hzの持続音（奇数倍音あり）＋約85ms間隔の低音キック7発（170→110Hz）
+    //  B 0.70-1.75秒：高音 1000→1900Hz 上昇（32Hzの細かい揺れ）＋主役の低音 500→150Hz 下降
+    //  C 1.75-2.95秒：2094Hzを伸ばす（3倍音付き）＋110→75Hzの低いうなり
+    const A = 0.15, B = 0.70, C = 1.75, END = 2.95;
+    const out = c.createGain(); out.gain.value = 0.55;
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
     out.connect(comp); comp.connect(c.destination);
-    const tone = (type, f, g) => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; const gg = c.createGain(); gg.gain.value = 0; o.connect(gg); gg.connect(out); return [o, gg]; };
-    // 1) 990Hz の5連パルス
-    const [p1, pg1] = tone('square', 990), [p2, pg2] = tone('triangle', 990);
-    for (let k = 0; k < 5; k++) {
-      const st0 = t0 + 0.1 * k;
-      for (const [gg, v] of [[pg1, 0.18], [pg2, 0.5]]) {
-        gg.gain.setValueAtTime(0.0001, st0);
-        gg.gain.linearRampToValueAtTime(v, st0 + 0.008);
-        gg.gain.setValueAtTime(v, st0 + 0.06);
-        gg.gain.linearRampToValueAtTime(0.0001, st0 + 0.085);
-      }
+    const osc = (type, f) => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; return o; };
+    const gain = (v = 0) => { const g = c.createGain(); g.gain.value = v; return g; };
+    const lowpass = (f) => { const b = c.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = f; b.Q.value = 0.5; return b; };
+    // ---- 高音（A〜C通し）：矩形波をローパスして3倍音を残す
+    const hi = osc('square', 990), hiLp = lowpass(3600), hiG = gain();
+    hi.connect(hiLp); hiLp.connect(hiG); hiG.connect(out);
+    hi.frequency.setValueAtTime(990, A);
+    hi.frequency.setValueAtTime(1000, B);
+    hi.frequency.exponentialRampToValueAtTime(1900, C - 0.05);
+    hi.frequency.linearRampToValueAtTime(2094, C + 0.05);
+    const vib = osc('sine', 32), vibG = gain(0);
+    vib.connect(vibG); vibG.connect(hi.frequency);
+    vibG.gain.setValueAtTime(0, A); vibG.gain.setValueAtTime(28, B); vibG.gain.linearRampToValueAtTime(8, C); vibG.gain.linearRampToValueAtTime(4, END);
+    hiG.gain.setValueAtTime(0.0001, A);
+    hiG.gain.linearRampToValueAtTime(0.25, A + 0.02);
+    // Aの間は低音キックに合わせて少しだけ強弱
+    for (let k = 0; k < 7; k++) { const t = A + k * 0.085; hiG.gain.setValueAtTime(0.25, t); hiG.gain.linearRampToValueAtTime(0.19, t + 0.06); }
+    hiG.gain.linearRampToValueAtTime(0.18, B + 0.05);
+    hiG.gain.linearRampToValueAtTime(0.06, 1.45);
+    hiG.gain.linearRampToValueAtTime(0.09, C);
+    hiG.gain.linearRampToValueAtTime(0.16, 2.3);
+    hiG.gain.linearRampToValueAtTime(0.22, END - 0.15);
+    hiG.gain.exponentialRampToValueAtTime(0.0001, END);
+    hi.start(A); vib.start(A); hi.stop(END + 0.02); vib.stop(END + 0.02);
+    // ---- A：低音キック
+    for (let k = 0; k < 7; k++) {
+      const t = A + k * 0.085, o = osc('sine', 170), g = gain();
+      o.frequency.setValueAtTime(175, t); o.frequency.exponentialRampToValueAtTime(110, t + 0.07);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.75, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.09);
     }
-    [p1, p2].forEach((o) => { o.start(t0); o.stop(t0 + 0.55); });
-    // 2) 上昇スイープ → 3) 2090Hzホールド
-    const ts = t0 + 0.55, te = ts + 1.05, tend = te + 1.2;
-    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000; lp.connect(out);
-    const sw = c.createOscillator(); sw.type = 'sawtooth';
-    const sw2 = c.createOscillator(); sw2.type = 'sine';
-    const sg = c.createGain(); sg.gain.value = 0;
-    sw.connect(sg); sw2.connect(sg); sg.connect(lp);
-    for (const o of [sw, sw2]) {
-      o.frequency.setValueAtTime(1000, ts);
-      o.frequency.exponentialRampToValueAtTime(2090, te);
-      o.frequency.setValueAtTime(2090, te);
-    }
-    sw2.detune.value = 8;
-    const lfo = c.createOscillator(); lfo.frequency.value = 7; const lg = c.createGain(); lg.gain.value = 10;
-    lfo.connect(lg); lg.connect(sw.frequency); lg.connect(sw2.frequency);
-    sg.gain.setValueAtTime(0.0001, ts);
-    sg.gain.linearRampToValueAtTime(0.22, ts + 0.06);
-    sg.gain.setValueAtTime(0.22, te);
-    sg.gain.linearRampToValueAtTime(0.14, te + 0.3);
-    sg.gain.linearRampToValueAtTime(0.11, tend - 0.25);
-    sg.gain.exponentialRampToValueAtTime(0.0001, tend);
-    // 下で下降する低音（500→130→90Hz）
-    const [lo, lgn] = tone('sine', 500);
-    lo.frequency.setValueAtTime(500, ts);
-    lo.frequency.exponentialRampToValueAtTime(130, te);
-    lo.frequency.exponentialRampToValueAtTime(90, tend);
-    lgn.gain.setValueAtTime(0.0001, ts);
-    lgn.gain.linearRampToValueAtTime(0.35, ts + 0.1);
-    lgn.gain.linearRampToValueAtTime(0.18, te + 0.4);
-    lgn.gain.exponentialRampToValueAtTime(0.0001, tend);
-    [sw, sw2, lfo, lo].forEach((o) => { o.start(ts); o.stop(tend + 0.05); });
+    // ---- A：キックの下に敷く低い持続音
+    const bed = osc('sine', 125), bedG = gain();
+    bed.connect(bedG); bedG.connect(out);
+    bedG.gain.setValueAtTime(0.0001, A); bedG.gain.linearRampToValueAtTime(0.16, A + 0.02); bedG.gain.setValueAtTime(0.16, B - 0.05); bedG.gain.linearRampToValueAtTime(0.0001, B + 0.05);
+    bed.start(A); bed.stop(B + 0.06);
+    // ---- B：主役の下降する低音（三角波で少し倍音）
+    const lo = osc('triangle', 500), loLp = lowpass(900), loG = gain();
+    lo.connect(loLp); loLp.connect(loG); loG.connect(out);
+    lo.frequency.setValueAtTime(500, B);
+    lo.frequency.exponentialRampToValueAtTime(150, C);
+    lo.frequency.exponentialRampToValueAtTime(110, C + 0.3);
+    lo.frequency.exponentialRampToValueAtTime(75, END);
+    loG.gain.setValueAtTime(0.0001, B);
+    loG.gain.linearRampToValueAtTime(0.04, B + 0.1);
+    loG.gain.linearRampToValueAtTime(0.25, 1.05);
+    loG.gain.linearRampToValueAtTime(0.75, 1.25);
+    loG.gain.linearRampToValueAtTime(0.7, C);
+    loG.gain.linearRampToValueAtTime(0.32, 2.2);
+    loG.gain.linearRampToValueAtTime(0.22, END - 0.1);
+    loG.gain.exponentialRampToValueAtTime(0.0001, END);
+    lo.start(B); lo.stop(END + 0.02);
+    // ---- C：うなり（145Hz）
+    const hum = osc('sine', 145), humG = gain();
+    hum.connect(humG); humG.connect(out);
+    humG.gain.setValueAtTime(0.0001, C); humG.gain.linearRampToValueAtTime(0.18, C + 0.3); humG.gain.exponentialRampToValueAtTime(0.0001, END);
+    hum.start(C); hum.stop(END + 0.02);
   }
   // 合成音は起動時に音声ファイル（WAV）へ書き出し、録音と同じ <audio> で鳴らす
   // （iPhoneはマナーモード中、Web Audioの音を鳴らさないため）
