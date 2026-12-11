@@ -47,6 +47,17 @@
   .u.dead { background: transparent; color: #444; border-style: dashed; }
   .flag { text-align: center; min-height: 26px; font-weight: 700; font-size: 16px; margin-top: 6px; }
   .flag.attack { color: var(--blue); } .flag.hit { color: var(--red2); } .flag.ichigeki { color: var(--gold); } .flag.none { color: var(--muted); }
+  .kbox { display: none; margin: 10px 0; }
+  .kbox.on { display: block; }
+  .kslots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .ks { border: 1px solid var(--line); border-radius: 8px; padding: 6px 2px; text-align: center; font-size: 12px; color: var(--muted); }
+  .ks b { display: block; font-size: 14px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .ks.win { border-color: var(--gold); color: var(--gold); background: rgba(227,179,65,.08); }
+  .ks.lose { border-color: #7a222a; color: var(--red2); }
+  .ks.now { border-color: var(--text); color: var(--text); }
+  .ktotal { text-align: center; margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .ktotal b { color: var(--gold); font-size: 16px; }
+  .mode .name.kiriya { color: var(--gold); }
   .msg { text-align: center; min-height: 22px; color: var(--gold); font-weight: 700; }
   .controls { display: flex; flex-wrap: wrap; gap: 8px; }
   button.b { flex: 1; min-width: 100px; padding: 12px 10px; border-radius: 8px; border: 1px solid var(--line);
@@ -110,6 +121,10 @@
         <div class="side"><span class="lbl">味方</span><div class="units" id="allies"></div></div>
         <div class="side"><span class="lbl">敵</span><div class="units" id="enemies"></div></div>
         <div class="flag" id="flag"></div>
+      </div>
+      <div class="kbox" id="kiriya">
+        <div class="kslots" id="kslots"></div>
+        <div class="ktotal">1500BONUS＋上乗せ　合計 <b id="ktotal">0</b> 個</div>
       </div>
       <div class="msg" id="msg"></div>
       <div class="controls" style="margin-top:12px">
@@ -178,7 +193,7 @@
   const rng = Math.random;
   let st;
   function reset() {
-    st = { mode: 'normal', balls: 0, invest: 0, spins: 0, allies: 5, enemies: 0, chain: 0, maxChain: 0,
+    st = { kn: 0, kres: [], ktotal: 0, kiriyaShow: false, mode: 'normal', balls: 0, invest: 0, spins: 0, allies: 5, enemies: 0, chain: 0, maxChain: 0,
       first: 0, hits: 0, auto: false, log: [] };
     $('log').innerHTML = '';
     $('msg').textContent = '';
@@ -207,16 +222,19 @@
     }
   }
   function render() {
-    const names = { normal: ['通常時', '左打ち'], challenge: ['CHALLENGE TO THE BATTLEFRONT', '右打ち・敵5機'], op86: ['Operation86', '右打ち・敵3機'] };
+    const names = { normal: ['通常時', '左打ち'], challenge: ['CHALLENGE TO THE BATTLEFRONT', '右打ち・敵5機'], op86: ['Operation86', '右打ち・敵3機'],
+      kiriya: ['キリヤ血戦', '上乗せ特化・最大5戦'] };
     $('modeName').textContent = names[st.mode][0];
     $('modeName').className = 'name ' + st.mode;
     $('modeSub').textContent = names[st.mode][1] + (st.chain > 0 ? '・' + st.chain + '連中' : '');
-    $('battle').classList.toggle('on', st.mode !== 'normal');
-    if (st.mode !== 'normal') {
+    $('battle').classList.toggle('on', st.mode === 'challenge' || st.mode === 'op86');
+    $('kiriya').classList.toggle('on', st.mode === 'kiriya' || st.kiriyaShow);
+    if (st.mode === 'kiriya' || st.kiriyaShow) renderKiriya();
+    if (st.mode === 'challenge' || st.mode === 'op86') {
       units($('allies'), S.allies, st.allies, 'ally');
       units($('enemies'), S.enemies[st.mode], st.enemies, 'enemy');
     }
-    $('btnStep').textContent = st.mode === 'normal' ? '1回転' : 'JUDGEMENT入賞';
+    $('btnStep').textContent = st.mode === 'normal' ? '1回転' : st.mode === 'kiriya' ? (st.kn + 1) + '戦目へ' : 'JUDGEMENT入賞';
     $('sInvest').textContent = fmt(st.invest) + '円';
     $('sBalls').textContent = fmt(st.balls) + '玉';
     const profit = st.balls * O.exchangeYen - st.invest;
@@ -226,6 +244,17 @@
     $('sFirst').textContent = st.first;
     $('sHits').textContent = st.hits;
     $('sMaxChain').textContent = st.maxChain;
+  }
+  function renderKiriya() {
+    const slots = [];
+    for (let n = 1; n <= S.kiriyaMaxBattles; n++) {
+      const r = st.kres[n - 1];
+      if (r) slots.push('<div class="ks ' + (r.win ? 'win' : 'lose') + '">' + n + '戦目<b>' + (r.win ? '+' + fmt(r.add) : '敗北') + '</b></div>');
+      else if (st.mode === 'kiriya' && n === st.kn + 1) slots.push('<div class="ks now">' + n + '戦目<b>' + (n === 1 ? '勝利保証' : '勝率70%') + '</b></div>');
+      else slots.push('<div class="ks">' + n + '戦目<b>―</b></div>');
+    }
+    $('kslots').innerHTML = slots.join('');
+    $('ktotal').textContent = fmt(st.ktotal);
   }
   function rate() { return Math.max(12.5, Number($('pRate').value) || 18); }
   function randReels() {
@@ -251,18 +280,39 @@
     st.mode = 'normal';
   }
   function densupHit(viaLJ) {
-    const b = E86.drawDensupBonus(rng);
+    const b = E86.drawDensupBonus(rng, false);
     award(b.payout);
-    let t = (viaLJ ? 'LAST JUDGE成功！ ' : '敵部隊殲滅！ ') + b.label;
-    if (b.kiriya) {
-      const wins = b.kiriya.filter((k) => k.win);
-      t += ' → キリヤ血戦 ' + wins.length + '勝（' + wins.map((k) => '+' + k.add).join(' ') + '）';
+    log((viaLJ ? 'LAST JUDGE成功！ ' : '敵部隊殲滅！ ') + b.label + ' ' + fmt(b.payout) + '個' + (b.kiriyaStart ? ' → キリヤ血戦突入！' : ''), true);
+    if (b.kiriyaStart) {
+      st.mode = 'kiriya'; st.kn = 0; st.kres = []; st.ktotal = b.payout; st.kiriyaShow = false;
+      $('msg').textContent = 'キリヤ血戦突入！';
+    } else {
+      $('msg').textContent = b.label;
+      enterBattle('op86');
     }
-    t += ' 計' + fmt(b.payout) + '個';
-    log(t, true);
-    $('msg').textContent = b.kiriya ? 'キリヤ血戦 ' + fmt(b.payout) + '個' : b.label;
-    enterBattle('op86');
     return true;
+  }
+  // キリヤ血戦を1戦進める
+  function kiriyaStep() {
+    const k = E86.drawKiriyaBattle(rng, st.kn + 1);
+    st.kn = k.n;
+    st.kres.push(k);
+    $('flag').textContent = '';
+    if (k.win) {
+      st.balls += k.add * O.roundRetention;
+      st.ktotal += k.add;
+      log('キリヤ血戦 ' + k.n + '戦目：勝利 +' + fmt(k.add) + '個', true);
+      $('msg').textContent = k.n + '戦目 勝利！ +' + fmt(k.add) + '個';
+    } else {
+      log('キリヤ血戦 ' + k.n + '戦目：敗北');
+      $('msg').textContent = k.n + '戦目 敗北…';
+    }
+    if (k.last) {
+      log('キリヤ血戦終了：合計 ' + fmt(st.ktotal) + '個（' + st.kres.filter((x) => x.win).length + '勝）', true);
+      if (k.win && k.n === S.kiriyaMaxBattles) $('msg').textContent = '完全撃破！ +' + fmt(k.add) + '個　合計' + fmt(st.ktotal) + '個';
+      st.kiriyaShow = true;
+      enterBattle('op86');
+    }
   }
   // 1ステップ進める。初当りなら true を返す
   function step() {
@@ -271,6 +321,7 @@
       while (st.balls < cost) { st.invest += 1000; st.balls += S.ballsPer1000; }
       st.balls -= cost;
       st.spins++;
+      st.kiriyaShow = false;
       $('flag').textContent = '';
       if (rng() < S.normalProb) {
         const h = E86.drawHeso(rng);
@@ -288,7 +339,9 @@
       $('msg').textContent = '';
       return false;
     }
+    if (st.mode === 'kiriya') { kiriyaStep(); return false; }
     // バトル：JUDGEMENT入賞1回
+    st.kiriyaShow = false;
     st.balls += O.densupNetPerEntry;
     const f = E86.drawFlag(rng);
     const fl = $('flag');
@@ -333,7 +386,8 @@
     render();
     if (first && $('pStop').checked) { setAuto(false); return; }
     const delay = [0, 400, 180, 60, 15, 0][sp];
-    timer = setTimeout(tick, first ? 900 : delay);
+    const kiriyaNow = st.mode === 'kiriya' || st.kiriyaShow;
+    timer = setTimeout(tick, first ? 900 : kiriyaNow ? Math.max(delay, 700) : delay);
   }
   $('btnStep').addEventListener('click', () => { step(); render(); });
   $('btnAuto').addEventListener('click', () => setAuto(!st.auto));

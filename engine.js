@@ -114,19 +114,29 @@
     return 'none';
   }
 
-  // 特図2大当り（キリヤ血戦の判定込み）
-  function drawDensupBonus(rng) {
+  // キリヤ血戦 n戦目（1〜5）の勝敗と上乗せ。1戦目は勝利保証、2戦目以降は70%
+  function drawKiriyaBattle(rng, n) {
+    const win = n === 1 || rng() < SPEC.kiriyaCont;
+    const add = win ? pick(rng, n === SPEC.kiriyaMaxBattles ? SPEC.kiriyaFinal : SPEC.kiriyaAdd).payout : 0;
+    return { n, win, add, last: !win || n === SPEC.kiriyaMaxBattles };
+  }
+
+  // 特図2大当り。resolveKiriya=false ならキリヤ血戦の当否だけ返し、戦いは呼び出し側で1戦ずつ進める
+  function drawDensupBonus(rng, resolveKiriya = true) {
     const b = pick(rng, SPEC.densup);
-    const res = { id: b.id, label: b.label, base: b.payout, payout: b.payout, kiriya: null };
+    const res = { id: b.id, label: b.label, base: b.payout, payout: b.payout, kiriya: null, kiriyaStart: false };
     if (b.id === '1500' && rng() < SPEC.kiriyaRate) {
-      const battles = [];
-      for (let n = 1; n <= SPEC.kiriyaMaxBattles; n++) {
-        if (n > 1 && rng() >= SPEC.kiriyaCont) { battles.push({ n, win: false, add: 0 }); break; }
-        const add = pick(rng, n === SPEC.kiriyaMaxBattles ? SPEC.kiriyaFinal : SPEC.kiriyaAdd).payout;
-        battles.push({ n, win: true, add });
-        res.payout += add;
+      res.kiriyaStart = true;
+      if (resolveKiriya) {
+        const battles = [];
+        for (let n = 1; ; n++) {
+          const k = drawKiriyaBattle(rng, n);
+          battles.push(k);
+          res.payout += k.add;
+          if (k.last) break;
+        }
+        res.kiriya = battles;
       }
-      res.kiriya = battles;
     }
     return res;
   }
@@ -227,6 +237,6 @@
     };
   }
 
-  return { SPEC, DEFAULT_OPTS, DERIVED, makeRng, drawHeso, drawFlag, drawDensupBonus, lastJudge,
+  return { SPEC, DEFAULT_OPTS, DERIVED, makeRng, drawHeso, drawFlag, drawDensupBonus, drawKiriyaBattle, lastJudge,
     runBattle, runFirstHit, runSession, battleWinProb, hesoRatePerBall, theory };
 });
