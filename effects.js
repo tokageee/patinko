@@ -60,30 +60,54 @@
   ];
   for (const h of HOLD) { h.missAll = miss(h.hit, h.rel); h.pMiss = h.missAll / anyReachMiss; }
 
-  // 先バレ（MODEカスタム）：保留が入った瞬間のレギンレイヴフラッシュ。ハズレ時はリーチ変動にだけ付ける
-  // 公表: 86MODE 47.7% / シン＆レーナMODEは2段階で最大約90%（赤フラッシュ）。それ以外は推定値
+  // 先フラ（先バレ）MODEカスタム。信頼度はなな徹調べ（nana-press）の公表値、出現率（占有率）は未公表のため推定
+  //   at: 'entry' = 保留入賞時に告知、'turn' = 当該変動で告知、'button' = フレデリカボタンで告知
+  //   any: true ならリーチなしのハズレにも出る（低信頼度のガセ）。それ以外のハズレはリーチ変動にだけ付ける
   const SAKI = {
-    off: { name: 'OFF' },
-    m86: { name: '86MODE', rel: 0.477, hit: 0.45 },
-    shin: { name: 'シンMODE', rel: 0.65, hit: 0.30, estimated: true },
-    lena: { name: 'レーナMODE', rel: 0.35, hit: 0.55, estimated: true },
-    fred: { name: 'フレデリカMODE', rel: 0.75, hit: 0.22, estimated: true },
-    duo: { name: 'シン＆レーナMODE', rel: 0.55, hit: 0.50, red: { rel: 0.90, hit: 0.25 }, estimated: true },
+    off: { name: 'OFF', pats: [] },
+    m86: { name: '86MODE', pats: [
+      { id: 'flash', name: '先フラ', rel: 0.477, hit: 0.45 },
+    ] },
+    shin: { name: 'シンMODE', pats: [
+      { id: 's1', name: '1段階のみ', rel: 0.035, hit: 0.03, any: true },
+      { id: 's12', name: '1段階→2段階', rel: 0.477, hit: 0.42 },
+    ] },
+    lena: { name: 'レーナMODE', pats: [
+      { id: 'blue', name: '青フラッシュ', rel: 0.279, hit: 0.10 },
+      { id: 'green', name: '緑フラッシュ', rel: 0.399, hit: 0.10 },
+      { id: 'purple', name: '紫フラッシュ', rel: 0.608, hit: 0.10 },
+      { id: 'red', name: '赤フラッシュ', rel: 0.906, hit: 0.12 },
+      { id: 'rainbow', name: '虹フラッシュ', rel: 1, hit: 0.03 },
+    ] },
+    fred: { name: 'フレデリカMODE', pats: [
+      { id: 'f', name: '告知発生', rel: 0.215, hit: 0.35 },
+      { id: 'fp', name: '告知→プレミアム', rel: 1, hit: 0.03 },
+    ] },
+    duo: { name: 'シン＆レーナMODE', pats: [
+      { id: 's1', name: '1段のみ', rel: 0.031, hit: 0.03, any: true },
+      { id: 'blue', name: '1段→2段→青', rel: 0.275, hit: 0.08 },
+      { id: 'green', name: '1段→2段→緑', rel: 0.392, hit: 0.08 },
+      { id: 'purple', name: '1段→2段→紫', rel: 0.601, hit: 0.09 },
+      { id: 'red', name: '1段→2段→赤', rel: 0.903, hit: 0.12 },
+      { id: 'rainbow', name: '1段→2段→虹', rel: 1, hit: 0.03 },
+    ] },
   };
-  for (const m of Object.values(SAKI)) {
-    if (!m.rel) continue;
-    m.pMiss = miss(m.hit, m.rel) / anyReachMiss;
-    if (m.red) { m.red.pMiss = miss(m.red.hit, m.red.rel) / anyReachMiss; m.redGivenFlashHit = m.red.hit / m.hit; m.redGivenFlashMiss = m.red.pMiss / m.pMiss; }
+  for (const m of Object.values(SAKI)) for (const pt of m.pats) {
+    const mm = pt.rel >= 1 ? 0 : miss(pt.hit, pt.rel);
+    pt.pMiss = pt.any ? mm : mm / anyReachMiss;
   }
-  // 戻り値: null（なし） / 'flash' / 'red'
+  // 戻り値: null または { mode, pat }
   function sakibare(rng, mode, pl) {
     const m = SAKI[mode];
-    if (!m || !m.rel) return null;
-    const isHit = !!pl.hit;
-    if (!isHit && !pl.reach) return null;
-    if (rng() >= (isHit ? m.hit : m.pMiss)) return null;
-    if (m.red && rng() < (isHit ? m.redGivenFlashHit : m.redGivenFlashMiss)) return 'red';
-    return 'flash';
+    if (!m || !m.pats.length) return null;
+    let r = rng(), acc = 0;
+    for (const pt of m.pats) {
+      if (pl.hit) acc += pt.hit;
+      else if (pt.any || pl.reach) acc += pt.pMiss;
+      else continue;
+      if (r < acc) return { mode, pat: pt.id };
+    }
+    return null;
   }
 
   function pickBy(rng, rows, key) {

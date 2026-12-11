@@ -175,7 +175,14 @@
   .rflash.duo { background: radial-gradient(circle at 50% 45%, #fff, rgba(200,200,255,.6) 40%, transparent 75%); }
   .rflash.red { background: radial-gradient(circle at 50% 45%, #fff, rgba(255,40,50,.85) 35%, rgba(120,0,10,.5) 70%, transparent 90%); }
   .rflash.go.red { animation: rf 1.3s ease-out; }
-  .rflash span { position: absolute; left: 0; right: 0; top: 44%; text-align: center; font-weight: 900; font-size: clamp(18px, 5.5vw, 26px); letter-spacing: .1em; color: #111; text-shadow: 0 0 10px #fff; }
+  .rflash.blue { background: radial-gradient(circle at 50% 45%, #fff, rgba(61,139,255,.85) 35%, rgba(10,40,110,.5) 70%, transparent 90%); }
+  .rflash.green { background: radial-gradient(circle at 50% 45%, #fff, rgba(47,207,106,.85) 35%, rgba(8,80,30,.5) 70%, transparent 90%); }
+  .rflash.purple { background: radial-gradient(circle at 50% 45%, #fff, rgba(160,70,230,.85) 35%, rgba(60,10,100,.5) 70%, transparent 90%); }
+  .rflash.rainbow { background: conic-gradient(from 0deg at 50% 45%, rgba(255,77,77,.85), rgba(255,184,77,.85), rgba(255,249,77,.85), rgba(77,255,136,.85), rgba(77,184,255,.85), rgba(184,77,255,.85), rgba(255,77,77,.85)); }
+  .rflash.go.blue, .rflash.go.green, .rflash.go.purple, .rflash.go.rainbow { animation: rf 1.3s ease-out; }
+  #btnFred { display: none; background: #6b2a5a; border-color: #a2458b; }
+  #btnFred.on { display: block; }
+  .rflash span { position: absolute; left: 50%; transform: translateX(-50%); top: 40%; white-space: nowrap; padding: 4px 12px; border-radius: 8px; background: rgba(255,255,255,.88); text-align: center; font-weight: 900; font-size: clamp(18px, 5.5vw, 26px); letter-spacing: .1em; color: #111; text-shadow: 0 0 10px #fff; }
   @keyframes rf { 0% { opacity: 0; } 12% { opacity: 1; } 55% { opacity: .9; } 100% { opacity: 0; } }
   .hd.sb { box-shadow: 0 0 0 2px #fff, 0 0 8px rgba(255,255,255,.8); }
   .hd.sb.sbred { box-shadow: 0 0 0 2px #ff3b45, 0 0 10px rgba(255,59,69,.9); }
@@ -275,6 +282,7 @@
         <button class="b primary" id="btnStep">1回転</button>
         <button class="b" id="btnAuto">オート</button>
         <button class="b" id="btnReset">リセット</button>
+        <button class="b" id="btnFred">フレデリカ</button>
       </div>
       <div class="row">
         <label>回転率 <input type="number" id="pRate" value="18" step="0.5" min="12.5"> 回/1000円</label>
@@ -428,6 +436,7 @@
     $('playPanel').classList.toggle('stage2', st.mode === 'normal' && !!st.stage);
   }
   function render() {
+    syncFred();
     const names = { normal: ['通常時', '左打ち'], challenge: ['CHALLENGE TO THE BATTLEFRONT', '右打ち・敵5機'], op86: ['Operation86', '右打ち・敵3機'],
       kiriya: ['キリヤ血戦', '上乗せ特化・最大5戦'] };
     $('modeName').textContent = names[st.mode][0];
@@ -573,28 +582,54 @@
     // 色付き保留の35%は入賞時から色が見える（先読み）。残りは後から保留変化
     const shown = plan.hold !== 'white' && rng() < 0.35 ? plan.hold : 'white';
     const saki = FX.sakibare(rng, sakiMode(), plan);
-    return { hit, plan, shown, saki, sakiFrom: sakiMode() };
+    return { hit, plan, shown, saki };
   }
   function sakiMode() { return ($('pSaki') && $('pSaki').value) || 'off'; }
   try { const v = localStorage.getItem('e86.saki'); if (v) $('pSaki').value = v; } catch (e) {}
   $('pSaki').addEventListener('change', () => { try { localStorage.setItem('e86.saki', $('pSaki').value); } catch (e) {} });
-  function sbCls(q) { return q && q.saki ? ' sb' + (q.saki === 'red' ? ' sbred' : '') : ''; }
-  async function regin(item, W) {
+  const ENTRY_MODES = ['m86', 'shin', 'duo'];
+  // 入賞時に告知した保留には白い縁を付ける
+  function sbCls(q) { return q && q.saki && ENTRY_MODES.includes(q.saki.mode) ? ' sb' : ''; }
+  async function flashFx(cls, text, W, ms) {
     const el = $('rflash');
-    const red = item.saki === 'red';
-    el.className = 'rflash ' + item.sakiFrom;
+    el.className = 'rflash ' + cls;
     void el.offsetWidth;
-    el.className = 'rflash go ' + item.sakiFrom;
-    el.querySelector('span').textContent = 'レギンレイヴフラッシュ';
-    if (red) {
-      await W(700);
-      el.className = 'rflash ' + 'red';
-      void el.offsetWidth;
-      el.className = 'rflash go red';
-      el.querySelector('span').textContent = '赤フラッシュ！';
-      await W(1100);
-    } else await W(700);
+    el.className = 'rflash go ' + cls;
+    el.querySelector('span').textContent = text;
+    await W(ms);
   }
+  const COLOR_JP = { blue: '青', green: '緑', purple: '紫', red: '赤', rainbow: '虹' };
+  // 保留入賞時の告知
+  async function entryAnnounce(sk, W) {
+    if (sk.mode === 'm86') await flashFx('m86', 'レギンレイヴフラッシュ', W, 800);
+    else if (sk.mode === 'shin' || sk.mode === 'duo') {
+      cutin('yokoku', 'shinigami', 'シン', 'チャンスだ（1段階目）', 950 * speedFactor());
+      await W(1000);
+    }
+  }
+  // 当該変動での告知
+  async function turnAnnounce(sk, W) {
+    if (sk.pat === 's1' || sk.mode === 'm86' || sk.mode === 'fred') return;
+    if (sk.mode === 'shin' || sk.mode === 'duo') await flashFx('shin', '先フラ！（2段階目）', W, 800);
+    if (sk.mode === 'lena' || sk.mode === 'duo') await flashFx(sk.pat, COLOR_JP[sk.pat] + 'フラッシュ', W, 1300);
+  }
+  // フレデリカボタン：保留内にチャンス変動があれば先フラ
+  let fredBusy = false;
+  $('btnFred').addEventListener('click', async () => {
+    if (fredBusy || st.mode !== 'normal') return;
+    fredBusy = true;
+    const W = (ms) => new Promise((r) => setTimeout(r, ms));
+    const targets = st.queue.filter((q) => q.saki && q.saki.mode === 'fred' && !q.fredShown);
+    targets.forEach((q) => { q.fredShown = true; });
+    if (targets.some((q) => q.saki.pat === 'fp')) {
+      await flashFx('fred', 'フレデリカ：先フラ！', W, 800);
+      await flashFx('rainbow', 'プレミアム！', W, 1300);
+    } else if (targets.length) await flashFx('fred', 'フレデリカ：保留内にチャンス！', W, 900);
+    else { const b = $('banner'); if (!st.busy) banner('フレデリカ：……', 'reach'); await W(500); if (!st.busy) banner('', ''); }
+    fredBusy = false;
+  });
+  function syncFred() { $('btnFred').classList.toggle('on', sakiMode() === 'fred' && st && st.mode === 'normal'); }
+  $('pSaki').addEventListener('change', syncFred);
   function renderHolds(cur) {
     const hc = $('hCur');
     hc.className = 'hd cur' + (cur && cur.shown !== 'white' ? ' ' + cur.shown : '') + (cur ? '' : ' none') + sbCls(cur);
@@ -656,8 +691,11 @@
     const p = item.plan;
     banner('', '');
     const rf = st.forceRegin; st.forceRegin = null;
-    if (rf) await regin(rf, W);
-    else if (entered && entered.saki) await regin(entered, W);
+    if (rf) { await entryAnnounce(rf, W); await turnAnnounce(rf, W); }
+    else {
+      if (entered && entered.saki) await entryAnnounce(entered.saki, W);
+      if (item.saki) await turnAnnounce(item.saki, W);
+    }
     [0, 1, 2].forEach(spinReel);
     // 当該保留の保留変化
     if (item.shown === 'white' && p.hold !== 'white') {
@@ -779,14 +817,25 @@
     ['死神予告 ハズレ', null, { reach: 'scenario', yokoku: ['shinigami'], hold: 'green' }],
     ['忘れませんリーチ', null, { reach: 'wasure', hold: 'blue' }],
     ['ノーマルリーチ', null, { reach: 'normal', hold: 'white' }],
-    ['先バレ 赤フラッシュ 当り', '86A', { reach: 'climax', via: 'battle', hold: 'red' }, { saki: 'red', sakiFrom: 'duo' }],
-    ['先バレ 86MODE ハズレ', null, { reach: 'battle', hold: 'white' }, { saki: 'flash', sakiFrom: 'm86' }],
+    ['先バレ シン＆レーナ 赤 当り', '86A', { reach: 'climax', via: 'battle', hold: 'red' }, { mode: 'duo', pat: 'red' }],
+    ['先バレ レーナ 青 ハズレ', null, { reach: 'battle', hold: 'white' }, { mode: 'lena', pat: 'blue' }],
+    ['先バレ 86MODE ハズレ', null, { reach: 'scenario', hold: 'white' }, { mode: 'm86', pat: 'flash' }],
+    ['フレデリカ プレミアム（保留に仕込む）', '86A', { reach: 'climax', via: 'scenario', hold: 'white' }, 'fred'],
   ];
   $('demos').innerHTML = DEMOS.map((d, i) => '<button data-i="' + i + '">' + d[0] + '</button>').join('');
   $('demos').addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b || st.busy || st.auto || st.mode !== 'normal') return;
     const [, hitId, ov, rf] = DEMOS[Number(b.dataset.i)];
+    if (rf === 'fred') {
+      const hit = S.heso.find((h) => h.id === hitId);
+      const plan = Object.assign({ hit, reach: null, hold: 'white', yokoku: [], ichigeki: false, heroine: false, via: null }, ov, { hit });
+      st.queue[2] = { hit, plan, shown: 'white', saki: { mode: 'fred', pat: 'fp' } };
+      $('pSaki').value = 'fred'; syncFred();
+      $('playPanel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      banner('3つ目の保留に仕込みました。フレデリカボタンを押してください', 'reach');
+      return;
+    }
     st.forceRegin = rf || null;
     const hit = hitId ? S.heso.find((h) => h.id === hitId) : null;
     const plan = Object.assign({ hit, reach: null, hold: 'white', yokoku: [], ichigeki: false, heroine: false, via: null }, ov, { hit });
@@ -1041,7 +1090,7 @@
     ['スタサポ', '1段目1/2 → 2段目1/10でヘソ直行（約20発に1回・250発で約12.5回転）'],
     ['リーチ信頼度', 'ノーマル0.01%・忘れません9.8%・シナリオ50.3%・バトル40%（推定）・クライマックス71.5%・全回転100%'],
     ['予告信頼度', '我らが死神予告79.8%（一撃パターン88.7%）・シン＆レーナ予告78.6%・ヒロイン登場88.3%'],
-    ['先バレ', '86MODE 47.7%・シン＆レーナMODE 赤フラッシュ約90%（公表）。シン65%・レーナ35%・フレデリカ75%・シン＆レーナの白55%は推定'],
+    ['先バレ', '86MODE 47.7%／シン 1段のみ3.5%・1→2段47.7%／レーナ 青27.9%・緑39.9%・紫60.8%・赤90.6%・虹確定／フレデリカ 告知21.5%・プレミアム確定／シン＆レーナ 1段のみ3.1%・青27.5%・緑39.2%・紫60.1%・赤90.3%・虹確定（なな徹調べ。出現率は推定）'],
     ['保留信頼度', '金93.1%・赤50%・緑20%・青8%（赤・緑・青は推定）・虹100%'],
   ];
   $('specTable').innerHTML = rows.map((r) => '<tr><th style="width:30%">' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('');
