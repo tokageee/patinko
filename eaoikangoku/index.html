@@ -164,6 +164,7 @@ th{color:var(--muted);font-weight:500;font-size:12px}
         <label for="speed">速度
           <select id="speed"><option value="1">×1</option><option value="2" selected>×2</option><option value="4">×4</option></select></label>
         <label for="auto"><input id="auto" type="checkbox"> 連続プレイ</label>
+        <button id="bgm" class="ghost" type="button" aria-pressed="true">♪ BGM オン</button>
       </div>
     </div>
 
@@ -422,6 +423,98 @@ function updateTheory(){
 $('run').addEventListener('click',run);
 let statsDone=false;
 $('statsBox').addEventListener('toggle',()=>{ if($('statsBox').open&&!statsDone){statsDone=true;run()} });
+/* ===== BGM：ヘンデル「ハレルヤ」（メサイアより・1741年／パブリックドメイン）の冒頭を簡易アレンジし、Web Audio で合成して流し続ける。録音は使わない ===== */
+const BGM=(()=>{
+  const BPM=80, SPB=60/BPM;
+  const N={B4:71,Cs5:73,D5:74,E5:76,Fs5:78,A4:69};
+  const R=null;
+  // メロディ [音, 拍]。1小節=4拍、12小節でループ
+  const hal=(a,b,c)=>[[a,1],[b,.75],[c,.25],[b,1],[R,1]];
+  const run=(a,b,c,d,e)=>[[a,.75],[a,.25],[b,.5],[a,.5],[b,.75],[b,.25],[c,.5],[b,.5]];
+  const tonic=[
+    ...hal(N.D5,N.A4,N.B4), ...hal(N.D5,N.A4,N.B4),
+    ...run(N.A4,N.B4,N.Cs5),
+    [N.D5,.75],[N.D5,.25],[N.E5,.5],[N.Cs5,.5],[N.D5,2]
+  ];
+  const dominant=[
+    ...hal(N.E5,N.B4,N.Cs5), ...hal(N.E5,N.B4,N.Cs5),
+    ...run(N.B4,N.Cs5,N.D5),
+    [N.E5,.75],[N.D5,.25],[N.Cs5,.5],[N.B4,.5],[N.A4,2]
+  ];
+  const MELODY=[...tonic,...dominant,...tonic];
+  // 和音（2拍ごと）：[ベース, 和音]
+  const C={D:[38,[50,54,57]],G:[43,[55,59,62]],A:[45,[52,57,61]],E:[40,[52,56,59]]};
+  const tonicH=['D','D','D','D','D','A','A','D'], domH=['A','A','A','A','E','A','E','A'];
+  const HARM=[...tonicH,...domH,...tonicH];
+  const LOOP=48;
+
+  const events=[]; let t=0;
+  for(const [n,d] of MELODY){ if(n!==null) events.push({t,d,k:'m',n}); t+=d }
+  HARM.forEach((c,i)=>{ events.push({t:i*2,d:2,k:'c',n:C[c][1]}); events.push({t:i*2,d:1,k:'b',n:C[c][0]}); events.push({t:i*2+1,d:1,k:'b',n:C[c][0]}) });
+  events.sort((a,b)=>a.t-b.t);
+
+  let ctx=null, master=null, lp=null, timer=null, idx=0, loopStart=0, playing=false;
+  let enabled=true;
+  try{ enabled=localStorage.getItem('eaoi-bgm')!=='off' }catch(e){}
+
+  const hz=m=>440*2**((m-69)/12);
+  function tone(type,m,t0,dur,vol,dest){
+    const o=ctx.createOscillator(), g=ctx.createGain();
+    o.type=type; o.frequency.value=hz(m);
+    g.gain.setValueAtTime(0,t0);
+    g.gain.linearRampToValueAtTime(vol,t0+.02);
+    g.gain.setValueAtTime(vol,t0+Math.max(.03,dur-.06));
+    g.gain.linearRampToValueAtTime(0,t0+dur);
+    o.connect(g).connect(dest); o.start(t0); o.stop(t0+dur+.03);
+  }
+  function play(ev,t0){
+    const dur=ev.d*SPB;
+    if(ev.k==='m'){ tone('square',ev.n,t0,dur*.95,.16,lp); tone('sine',ev.n+12,t0,dur*.95,.08,lp) }
+    else if(ev.k==='c'){ ev.n.forEach(n=>tone('triangle',n,t0,dur*.98,.07,master)) }
+    else { tone('triangle',ev.n,t0,dur*.85,.22,master) }
+  }
+  function tick(){
+    const horizon=ctx.currentTime+.3;
+    while(loopStart+events[idx].t*SPB<horizon){
+      play(events[idx],loopStart+events[idx].t*SPB);
+      if(++idx>=events.length){ idx=0; loopStart+=LOOP*SPB }
+    }
+  }
+  function start(){
+    if(playing||!enabled) return;
+    try{
+      if(!ctx){
+        ctx=new (window.AudioContext||window.webkitAudioContext)();
+        master=ctx.createGain(); master.connect(ctx.destination);
+        lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=2600; lp.connect(master);
+      }
+      ctx.resume();
+      master.gain.cancelScheduledValues(ctx.currentTime);
+      master.gain.setValueAtTime(.2,ctx.currentTime);
+      idx=0; loopStart=ctx.currentTime+.1; playing=true;
+      tick(); timer=setInterval(tick,100);
+    }catch(e){ playing=false }
+  }
+  function stop(){
+    if(!playing) return;
+    playing=false; clearInterval(timer);
+    master.gain.setTargetAtTime(0,ctx.currentTime,.05);
+    setTimeout(()=>{ if(!playing&&ctx) ctx.suspend() },300);
+  }
+  function label(){ const b=$('bgm'); b.textContent=enabled?'♪ BGM オン':'♪ BGM オフ'; b.setAttribute('aria-pressed',String(enabled)) }
+  function toggle(){
+    enabled=!enabled;
+    try{ localStorage.setItem('eaoi-bgm',enabled?'on':'off') }catch(e){}
+    label(); enabled?start():stop();
+  }
+  // ブラウザは操作前の自動再生を止めるので、最初のクリック・タップ・キー入力で鳴らし始める
+  const kick=e=>{ if(e.target&&e.target.id==='bgm') return; start() };
+  ['pointerdown','keydown'].forEach(t=>document.addEventListener(t,kick));
+  document.addEventListener('visibilitychange',()=>{ if(!ctx) return; document.hidden?ctx.suspend():(playing&&ctx.resume()) });
+  $('bgm').addEventListener('click',toggle);
+  label();
+  return {start,stop,events,LOOP,MELODY};
+})();
 updateTheory();
 playRush();
 </script>
