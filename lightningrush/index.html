@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lightning Rush シミュレーター</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #181b22; --line: #2a2f3a; --text: #e6e8ee; --muted: #8b93a5;
+    --normal: #4c8dff; --chal: #ffb020; --rush: #ff4d6d; --high: #ffd23f; --ok: #2ecc71; --ng: #8b93a5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .grid { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  h2 { font-size: 15px; margin: 0 0 12px; color: var(--muted); font-weight: 600; }
+  h3 { font-size: 13px; margin: 16px 0 6px; font-weight: 700; }
+  h3.low { color: var(--rush); } h3.high { color: var(--high); }
+  .params { display: grid; grid-template-columns: 1fr 90px; gap: 8px 12px; align-items: center; font-size: 14px; }
+  table.dist { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.dist th { color: var(--muted); font-weight: 500; text-align: left; padding: 2px 4px; }
+  table.dist td { padding: 3px 4px; }
+  table.dist td.n { width: 80px; } table.dist td.rest { text-align: right; padding-right: 10px; font-variant-numeric: tabular-nums; }
+  .warn { color: var(--rush); font-size: 12px; min-height: 16px; }
+  input[type=number] { width: 100%; background: #0c0e12; color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 8px; font-size: 14px; text-align: right; }
+  button { background: #262b36; color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+    padding: 9px 14px; font-size: 14px; cursor: pointer; }
+  button:hover { background: #2f3542; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--rush); border-color: var(--rush); color: #fff; font-weight: 700; }
+  button.primary:hover { filter: brightness(1.1); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .state { text-align: center; padding: 18px 8px; border-radius: 10px; margin-bottom: 12px;
+    border: 2px solid var(--normal); transition: all .15s; }
+  .state .name { font-size: 22px; font-weight: 800; }
+  .state .desc { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .state.normal .name { color: var(--normal); }
+  .state.challenge { border-color: var(--chal); }
+  .state.challenge .name { color: var(--chal); }
+  .state.rush { border-color: var(--rush); background: rgba(255,77,109,.08); }
+  .state.rush .name { color: var(--rush); }
+  .state.rush.high { border-color: var(--high); background: rgba(255,210,63,.08); }
+  .state.rush.high .name { color: var(--high); }
+  .state.end { border-color: var(--ng); background: rgba(139,147,165,.08); }
+  .state.end .name { color: var(--ng); }
+  .state.locked { box-shadow: 0 0 0 3px rgba(255,215,0,.5) inset; }
+  .result { font-size: 24px; font-weight: 800; text-align: center; min-height: 34px; margin: 6px 0 12px; }
+  .result.hit { color: var(--ok); } .result.miss { color: var(--ng); }
+  .counter { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+  .counter b { color: var(--text); font-size: 18px; font-variant-numeric: tabular-nums; }
+  .log { height: 240px; overflow-y: auto; font-size: 13px; font-family: ui-monospace, Consolas, monospace;
+    background: #0c0e12; border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-top: 12px; }
+  .log div { padding: 1px 0; }
+  .log .h { color: var(--ok); } .log .m { color: var(--ng); } .log .r { color: var(--rush); font-weight: 700; }
+  .log .u { color: var(--high); font-weight: 700; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-top: 12px; }
+  .stat { background: #0c0e12; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  .stat .k { font-size: 12px; color: var(--muted); }
+  .stat .v { font-size: 20px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .stat .t { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .hist { margin-top: 14px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .bar { display: grid; grid-template-columns: 110px 1fr 120px; gap: 8px; align-items: center; margin: 3px 0; }
+  .bar .fill { height: 14px; background: var(--rush); border-radius: 3px; min-width: 1px; }
+  .bar .lbl { color: var(--muted); text-align: right; }
+  .flow { font-size: 13px; color: var(--muted); line-height: 1.7; margin-top: 14px; }
+  .flow b { color: var(--text); }
+  .full { grid-column: 1 / -1; }
+  .st { margin: 0 auto 12px; max-width: 420px; }
+  .st .lab { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+  .st .track { height: 12px; background: #0c0e12; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; display: flex; }
+  .st .used { background: var(--rush); transition: width .1s; }
+  .st .used.high { background: var(--high); }
+  .st .used.hold { background: var(--chal); }
+  .state.hold { border-color: var(--chal); background: rgba(255,176,32,.08); }
+  .state.hold .name { color: var(--chal); }
+  select { background: #0c0e12; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 14px; }
+  button.auto.on { background: var(--ok); border-color: var(--ok); color: #0f1115; font-weight: 700; }
+  .derived { font-size: 12px; color: var(--muted); grid-column: 1 / -1; margin-top: -4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>⚡ Lightning Rush シミュレーター <span style="font-size:14px;color:var(--muted)">（STタイプ）</span></h1>
+  <div class="sub">e ソードアート・オンライン 閃光の軌跡型のSTです。下位RUSH（ST50回＋残り保留4個）と上位RUSH（ST115回＋残り保留4個）を1回転ずつ回します。ST中も残り保留でも当たらなければ終了。</div>
+
+  <div class="grid">
+    <section>
+      <h2>設定</h2>
+      <div class="params">
+        <label for="pRushLow">下位RUSHの継続率 (%)</label><input id="pRushLow" type="number" min="0" max="100" step="0.1" value="60">
+        <label for="stLow">下位RUSHのST回数</label><input id="stLow" type="number" min="0" step="1" value="50">
+        <div class="derived" id="dLow"></div>
+        <label for="pRushHigh">上位RUSHの継続率 (%)</label><input id="pRushHigh" type="number" min="0" max="100" step="0.1" value="87">
+        <label for="stHigh">上位RUSHのST回数</label><input id="stHigh" type="number" min="0" step="1" value="115">
+        <div class="derived" id="dHigh"></div>
+        <label for="hold">残り保留（個）</label><input id="hold" type="number" min="0" max="8" step="1" value="4">
+      </div>
+
+      <h3 class="low">下位 RUSH 当たり時の振り分け</h3>
+      <table class="dist"><thead><tr><th>内容</th><th>割合 %</th><th>出玉</th></tr></thead><tbody id="distLow"></tbody></table>
+      <h3 class="high">上位 RUSH 当たり時の振り分け</h3>
+      <table class="dist"><thead><tr><th>内容</th><th>割合 %</th><th>出玉</th></tr></thead><tbody id="distHigh"></tbody></table>
+      <div class="warn" id="distWarn"></div>
+
+      <div class="flow">
+        <b>下位RUSH</b>（スタート）：ST<span id="fStL">50</span>回＋残り保留で継続率<span id="fN">60</span>%。当たりで振り分け（<span id="fUp">30</span>%で上位昇格）。1500発はLAST ATTACK CHANCEで昇格するかを見せます<br>
+        <b>上位RUSH</b>：ST<span id="fStH">115</span>回＋残り保留で継続率<span id="fH">87</span>%<br>
+        <b>次回濃厚</b>：電サポ「次回まで」。当たるまで回転数の上限なし<br>
+        ※1回転あたりの確率は、継続率とST回数＋残り保留から逆算しています（継続率は元の設定のまま）
+      </div>
+    </section>
+
+    <section>
+      <h2>1回転ずつ回す</h2>
+      <div id="stateBox" class="state normal">
+        <div class="name" id="stateName">下位RUSH</div>
+        <div class="desc" id="stateDesc"></div>
+      </div>
+      <div class="st" id="stBar">
+        <div class="lab"><span id="stLab"></span><span id="stLeft"></span></div>
+        <div class="track"><div class="used" id="stUsed"></div></div>
+      </div>
+      <div class="result" id="result">&nbsp;</div>
+      <div class="counter">
+        <div>総回転 <b id="cSpins">0</b></div>
+        <div>上位到達 <b id="cEntries">-</b></div>
+        <div>上位連 <b id="cChain">-</b></div>
+        <div>上位最高連 <b id="cMax">0</b></div>
+        <div>合計当たり <b id="cTotal">0</b></div>
+        <div>獲得 <b id="cPay">0</b> 発</div>
+      </div>
+      <div class="row">
+        <button class="primary" id="btnDraw">1回転（Space）</button>
+        <button id="btnToHit">当たり／終了まで（Enter）</button>
+        <button id="btnToEnd">ゲーム終了まで</button>
+        <button id="btnReset">新しいゲーム</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="btnAuto" class="auto">▶ オート（A）</button>
+        <label style="font-size:13px;color:var(--muted)">速さ
+          <select id="autoSpeed">
+            <option value="400">ゆっくり</option>
+            <option value="150" selected>ふつう</option>
+            <option value="50">速い</option>
+            <option value="10">最速</option>
+          </select></label>
+        <label style="font-size:13px;color:var(--muted)"><input type="checkbox" id="autoStopHit"> 当たりで止める</label>
+      </div>
+      <div class="log" id="log"></div>
+    </section>
+
+    <section class="full">
+      <h2>大量試行シミュレーション</h2>
+      <div class="row">
+        <label>ゲーム数 <input id="nTrials" type="number" min="1" step="1" value="100000" style="width:120px"></label>
+        <button class="primary" id="btnRun">実行</button>
+        <span id="runInfo" style="color:var(--muted);font-size:13px"></span>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="hist" id="hist"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+function num(v) { v = parseFloat(v); return isNaN(v) ? 0 : v; }
+function clamp(v) { return Math.min(100, Math.max(0, num(v))); }
+function cnt(v) { return Math.max(0, Math.floor(num(v))); }
+const pct = (x, d = 1) => (x * 100).toFixed(d) + '%';
+const fmt = x => Math.round(x).toLocaleString();
+const odds = q => q > 0 ? '1/' + (1 / q).toFixed(1) : '0';
+
+// ---------- 振り分け定義 ----------
+// rest: true の行は 100% から他の行を引いた残り
+const DIST = {
+  low: [
+    { id: 'l1', label: '300発',                  p: 30, pay: 300 },
+    { id: 'l2', label: '1500発',                 p: 40, pay: 1500, reveal: true },
+    { id: 'l3', label: '1500発＋上位昇格',        p: 27, pay: 1500, up: true, reveal: true },
+    { id: 'l4', label: '1500発＋上位＋次回濃厚',  rest: true, pay: 1500, up: true, lock: true },
+  ],
+  high: [
+    { id: 'h1', label: '300発',                  p: 30, pay: 300 },
+    { id: 'h2', label: '1500発',                 p: 45, pay: 1500 },
+    { id: 'h3', label: '1500発＋次回濃厚',        rest: true, pay: 1500, lock: true },
+  ],
+};
+for (const tier of ['low', 'high']) {
+  $(tier === 'low' ? 'distLow' : 'distHigh').innerHTML = DIST[tier].map(o => `
+    <tr><td>${o.label}</td>
+    <td class="n ${o.rest ? 'rest' : ''}">${o.rest ? `<span id="${o.id}_p">残り</span>` : `<input id="${o.id}_p" type="number" min="0" max="100" step="0.1" value="${o.p}">`}</td>
+    <td class="n"><input id="${o.id}_pay" type="number" min="0" step="100" value="${o.pay}"></td></tr>`).join('');
+}
+
+function P() {
+  const hold = Math.min(8, cnt($('hold').value));
+  const p = {
+    rush: { low: clamp($('pRushLow').value) / 100, high: clamp($('pRushHigh').value) / 100 },
+    st: { low: cnt($('stLow').value), high: cnt($('stHigh').value) },
+    hold, q: {}, dist: {}, ok: true,
+  };
+  // 継続率 = 1 - (1-q)^(ST回数+残り保留) から1回転あたりの当選確率 q を逆算
+  for (const tier of ['low', 'high']) {
+    const n = p.st[tier] + hold, c = p.rush[tier];
+    p.q[tier] = c >= 1 ? 1 : c <= 0 ? 0 : n === 0 ? 0 : 1 - Math.pow(1 - c, 1 / n);
+    if (n === 0) p.rush[tier] = 0;
+  }
+  for (const tier of ['low', 'high']) {
+    let used = 0;
+    const rows = DIST[tier].map(o => {
+      const r = { label: o.label, pay: Math.max(0, num($(o.id + '_pay').value)), up: !!o.up, lock: !!o.lock, rest: !!o.rest, reveal: !!o.reveal };
+      if (!o.rest) { r.p = clamp($(o.id + '_p').value) / 100; used += r.p; }
+      return r;
+    });
+    const rest = 1 - used;
+    if (rest < -1e-9) p.ok = false;
+    rows.forEach(r => { if (r.rest) r.p = Math.max(0, rest); });
+    p.dist[tier] = rows;
+  }
+  return p;
+}
+
+// 振り分けから1つ選ぶ
+function pick(rows) {
+  let x = Math.random();
+  for (const r of rows) { if (x < r.p) return r; x -= r.p; }
+  return rows[rows.length - 1];
+}
+
+// ---------- 状態 ----------
+// tier: 'low'（下位・スタート） | 'high'（上位）  stSpin: 今のSTで消化した回転数
+// locked: 次回まで（回転数の上限なし）  pending: LAST ATTACK CHANCE（昇格するかの見せ場）待ち
+function newGame() {
+  return { tier: 'low', over: false, locked: false, chain: 0, spins: 0, stSpin: 0, entries: 0,
+           max: 0, total: 0, pay: 0, pending: null, holdHits: 0 };
+}
+let s;
+function resetState() {
+  s = newGame();
+  $('log').innerHTML = '';
+  $('result').innerHTML = '&nbsp;'; $('result').className = 'result';
+  render();
+}
+
+// 当たり後の処理（振り分け → 状態更新）
+function applyHit(st, p, tier) {
+  const o = pick(p.dist[tier]);
+  st.total++; st.pay += o.pay;
+  st.locked = o.lock;
+  st.stSpin = 0;   // 当たるたびにSTを最初から
+  if (tier === 'low' && o.reveal) { st.pending = o; return { outcome: o, pending: true }; }
+  const promoted = tier === 'low' && o.up;
+  if (promoted) { st.tier = 'high'; st.entries++; st.chain = 0; }
+  else if (tier === 'high') { st.chain++; if (st.chain > st.max) st.max = st.chain; }
+  return { outcome: o, promoted };
+}
+
+// 1回転。結果オブジェクトを返す
+function spin(st, p) {
+  if (st.pending) {   // LAST ATTACK CHANCE の結果表示（回転数には数えない）
+    const o = st.pending; st.pending = null;
+    if (o.up) { st.tier = 'high'; st.entries++; st.chain = 0; }
+    return { reveal: true, promoted: o.up, outcome: o };
+  }
+  const tier = st.tier, wasLocked = st.locked, n = p.st[tier];
+  st.spins++; st.stSpin++;
+  const at = st.stSpin, inHold = !wasLocked && at > n;
+  const q = p.q[tier];
+  const hit = (wasLocked && q === 0) || Math.random() < q;
+  if (hit) {
+    if (inHold) st.holdHits++;
+    return { hit: true, tier, wasLocked, at, inHold, ...applyHit(st, p, tier), chain: st.chain };
+  }
+  if (!wasLocked && at >= n + p.hold) { st.over = true; return { gameOver: true, tier, at, chain: st.chain }; }
+  return { miss: true, tier, at, inHold, enterHold: !wasLocked && at === n && p.hold > 0 };
+}
+
+const TIER = { low: '下位', high: '上位' };
+
+function render() {
+  const p = P();
+  $('distWarn').textContent = p.ok ? '' : '振り分けの合計が100%を超えています';
+  for (const tier of ['low', 'high']) {
+    const restRow = DIST[tier].find(o => o.rest);
+    const r = p.dist[tier].find(x => x.rest);
+    $(restRow.id + '_p').textContent = (r.p * 100).toFixed(1).replace(/\.0$/, '') + '（残り）';
+    const q = p.q[tier], stP = 1 - Math.pow(1 - q, p.st[tier]);
+    $(tier === 'low' ? 'dLow' : 'dHigh').textContent =
+      `→ 1回転あたり ${odds(q)}（ST中 ${pct(stP)} ＋ 残り保留 ${pct(p.rush[tier] - stP)}）`;
+  }
+  const box = $('stateBox'), n = p.st[s.tier], N = n + p.hold;
+  const inHold = !s.locked && s.stSpin >= n;
+  if (s.pending) {
+    const rv = p.dist.low.filter(o => o.reveal), pr = rv.reduce((a, o) => a + o.p, 0);
+    const up = rv.filter(o => o.up).reduce((a, o) => a + o.p, 0);
+    box.className = 'state challenge';
+    $('stateName').textContent = 'LAST ATTACK CHANCE';
+    $('stateDesc').textContent = (pr > 0 ? pct(up / pr) : '-') + ' で勝利 → 上位RUSHへ ／ 負けたら下位RUSH継続';
+  } else if (s.over) {
+    box.className = 'state end';
+    $('stateName').textContent = 'ゲーム終了';
+    $('stateDesc').textContent = `当たり ${s.total}回 / 上位${s.entries ? '到達' : '未到達'} / 獲得 ${fmt(s.pay)}発 / 総回転 ${s.spins}回`;
+  } else if (inHold) {
+    box.className = 'state hold';
+    $('stateName').textContent = `残り保留（${TIER[s.tier]}RUSH）`;
+    $('stateDesc').textContent = `電サポ終了。残り保留で引き戻せば継続（1回転 ${odds(p.q[s.tier])}）`;
+  } else {
+    box.className = 'state rush ' + s.tier + (s.locked ? ' locked' : '');
+    $('stateName').textContent = `⚡ ${TIER[s.tier]}RUSH` + (s.locked ? '（次回まで！）' : '');
+    $('stateDesc').textContent = s.locked ? `電サポ次回まで。当たるまで回る（1回転 ${odds(p.q[s.tier])}）`
+      : `ST${n}回＋残り保留${p.hold}個 ／ 継続率 ${pct(p.rush[s.tier])}（1回転 ${odds(p.q[s.tier])}）`;
+  }
+  // STゲージ
+  const used = $('stUsed');
+  if (s.over && !s.pending) {
+    $('stLab').textContent = ''; $('stLeft').textContent = ''; used.style.width = '100%'; used.className = 'used hold';
+  } else if (s.locked) {
+    $('stLab').textContent = `次回まで ${s.stSpin}回転目`; $('stLeft').textContent = '残り ∞';
+    used.style.width = '100%'; used.className = 'used high';
+  } else if (inHold) {
+    $('stLab').textContent = `残り保留 ${s.stSpin - n}/${p.hold}個消化`; $('stLeft').textContent = `残り ${N - s.stSpin}個`;
+    used.style.width = (N ? s.stSpin / N * 100 : 100) + '%'; used.className = 'used hold';
+  } else {
+    $('stLab').textContent = `ST ${s.stSpin}/${n}回転`; $('stLeft').textContent = `残り ${n - s.stSpin}回転＋保留${p.hold}個`;
+    used.style.width = (N ? s.stSpin / N * 100 : 0) + '%'; used.className = 'used' + (s.tier === 'high' ? ' high' : '');
+  }
+  ['btnDraw', 'btnToHit', 'btnToEnd', 'btnAuto'].forEach(id => $(id).disabled = s.over);
+  $('btnDraw').textContent = s.pending ? 'LAST ATTACK（Space）' : '1回転（Space）';
+  $('cSpins').textContent = s.spins;
+  $('cEntries').textContent = s.entries ? '済' : '-';
+  $('cChain').textContent = !s.over && s.tier === 'high' ? s.chain : '-';
+  $('cMax').textContent = s.max;
+  $('cTotal').textContent = s.total;
+  $('cPay').textContent = fmt(s.pay);
+  $('fN').textContent = +(p.rush.low * 100).toFixed(2);
+  $('fH').textContent = +(p.rush.high * 100).toFixed(2);
+  $('fStL').textContent = p.st.low; $('fStH').textContent = p.st.high;
+  $('fUp').textContent = +(p.dist.low.filter(o => o.up).reduce((a, o) => a + o.p, 0) * 100).toFixed(2);
+}
+
+function log(text, cls) {
+  const d = document.createElement('div');
+  d.textContent = `[${s.spins}] ${text}`;
+  if (cls) d.className = cls;
+  const l = $('log'); l.prepend(d);
+  while (l.childNodes.length > 300) l.removeChild(l.lastChild);
+}
+
+// quiet: 早送り中は外れ回転を結果欄に出さない
+function drawOnce(quiet) {
+  if (s.over) return null;
+  const p = P();
+  if (!p.ok) { $('distWarn').textContent = '振り分けの合計が100%を超えています'; return null; }
+  const r = spin(s, p);
+  const res = $('result');
+  const where = r => r.wasLocked ? '次回まで' : r.inHold ? `残り保留${r.at - p.st[r.tier]}個目` : `ST${r.at}回転目`;
+  if (r.reveal) {
+    res.className = 'result hit';
+    res.textContent = r.promoted ? 'LAST ATTACK 勝利！ 上位RUSHへ' : '敗北… 下位RUSH継続';
+    log(r.promoted ? 'LAST ATTACK CHANCE: 勝利 → 上位RUSH（ST' + p.st.high + '回）' : 'LAST ATTACK CHANCE: 敗北 → 下位RUSH継続', r.promoted ? 'u' : 'm');
+  } else if (r.hit) {
+    res.className = 'result hit';
+    const o = r.outcome, hold = r.inHold ? '（引き戻し！）' : '';
+    if (r.pending) {
+      res.textContent = `${fmt(o.pay)}発！ LAST ATTACK CHANCEへ`;
+      log(`下位: ${where(r)}で当たり${hold} → ${fmt(o.pay)}発（LAST ATTACK CHANCEへ）`, 'h');
+    } else {
+      res.textContent = `${fmt(o.pay)}発` + hold + (r.promoted ? ' 上位昇格！' : '') + (o.lock ? ' 次回まで⚡' : '');
+      const c = r.tier === 'high' ? ` ${r.chain}連` : '';
+      log(`${TIER[r.tier]}: ${where(r)}で当たり${c}${hold} → ${o.label}`, r.promoted ? 'u' : 'h');
+    }
+  } else if (r.gameOver) {
+    res.className = 'result miss';
+    res.textContent = 'RUSH終了…';
+    const c = r.tier === 'high' ? `上位 ${r.chain}連 / ` : '';
+    log(`${TIER[r.tier]}: 残り保留でも当たらず → ゲーム終了（${c}当たり ${s.total}回 / ${fmt(s.pay)}発）`, 'm');
+  } else {
+    if (!quiet) { res.className = 'result miss'; res.textContent = `${where(r)} はずれ`; }
+    if (r.enterHold) log(`${TIER[r.tier]}: ST${p.st[r.tier]}回転を消化 → 残り保留${p.hold}個へ`, 'm');
+  }
+  return r;
+}
+
+function runUntil(stop) {
+  for (let i = 0; i < 1e6; i++) {
+    const r = drawOnce(true);
+    if (!r || stop(r) || s.over) break;
+  }
+  render();
+}
+$('btnDraw').onclick = () => { drawOnce(false); render(); };
+$('btnReset').onclick = () => { stopAuto(); resetState(); };
+
+// ---------- オート ----------
+// 1回転ずつ自動で回す。当たり・LAST ATTACK CHANCE・ゲーム終了の後は少し長めに止めて見せる
+let autoTimer = null;
+function setAutoBtn() {
+  const on = !!autoTimer;
+  $('btnAuto').classList.toggle('on', on);
+  $('btnAuto').textContent = on ? '■ オート停止（A）' : '▶ オート（A）';
+}
+function stopAuto() { clearTimeout(autoTimer); autoTimer = null; setAutoBtn(); }
+function autoTick() {
+  if (s.over) { stopAuto(); return; }
+  const r = drawOnce(false); render();
+  if (!r || s.over) { stopAuto(); return; }
+  const base = +$('autoSpeed').value;
+  if (r.hit && $('autoStopHit').checked) { stopAuto(); return; }
+  const wait = r.miss ? base : Math.max(base * 4, 600);   // 当たりや昇格の結果は読める時間だけ止める
+  autoTimer = setTimeout(autoTick, wait);
+  setAutoBtn();
+}
+function toggleAuto() {
+  if (autoTimer) stopAuto();
+  else if (!s.over) { autoTimer = setTimeout(autoTick, 0); setAutoBtn(); }
+}
+$('btnAuto').onclick = toggleAuto;
+$('btnToHit').onclick = () => runUntil(r => !r.miss);
+$('btnToEnd').onclick = () => runUntil(() => false);
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'KeyA') { e.preventDefault(); toggleAuto(); return; }
+  if (e.target.tagName === 'BUTTON') return;
+  if (e.code === 'Space') { e.preventDefault(); drawOnce(false); render(); }
+  else if (e.code === 'Enter') { e.preventDefault(); if (!s.over) runUntil(r => !r.miss); }
+});
+document.querySelectorAll('input').forEach(i => i.addEventListener('input', render));
+
+// ---------- 理論値 ----------
+// 状態 (tier, 次回までか) ごとに、ゲーム終了までの期待 当たり回数 H / 出玉 V / 回転数 D / 上位突入回数 U を反復計算
+function theory(p) {
+  const keys = ['low0', 'low1', 'high0', 'high1'];
+  const z = () => ({ low0: 0, low1: 0, high0: 0, high1: 0 });
+  let H = z(), V = z(), D = z(), U = z();
+  // 1区間（次の当たり or 終了まで）の期待回転数
+  const seg = (tier, locked) => {
+    const q = p.q[tier], N = p.st[tier] + p.hold;
+    if (locked) return q > 0 ? 1 / q : 1;
+    return q > 0 ? (1 - Math.pow(1 - q, N)) / q : N;
+  };
+  for (let it = 0; it < 200000; it++) {
+    const nH = z(), nV = z(), nD = z(), nU = z();
+    let diff = 0;
+    for (const k of keys) {
+      const tier = k.startsWith('low') ? 'low' : 'high', locked = k.endsWith('1');
+      const h = locked ? 1 : p.rush[tier];
+      let eh = 0, ev = 0, ed = 0, eu = 0;
+      for (const o of p.dist[tier]) {
+        const promoted = tier === 'low' && o.up;
+        const nk = (tier === 'high' || promoted ? 'high' : 'low') + (o.lock ? '1' : '0');
+        eh += o.p * (1 + H[nk]); ev += o.p * (o.pay + V[nk]);
+        ed += o.p * D[nk];       eu += o.p * ((promoted ? 1 : 0) + U[nk]);
+      }
+      // 外れ（ST＋残り保留で当たらず）はゲーム終了
+      nH[k] = h * eh; nV[k] = h * ev; nD[k] = seg(tier, locked) + h * ed; nU[k] = h * eu;
+      diff = Math.max(diff, Math.abs(nD[k] - D[k]));
+    }
+    H = nH; V = nV; D = nD; U = nU;
+    if (diff < 1e-9) break;
+  }
+  return { hits: H.low0, pay: V.low0, spins: D.low0, entries: U.low0 };
+}
+
+// ---------- 大量試行 ----------
+// 1区間を幾何分布で一気に引く（1回転ずつ回すのと同じ分布）
+function segment(q, n, locked) {
+  if (q >= 1) return { hit: true, k: 1 };
+  if (q <= 0) return locked ? { hit: true, k: 1 } : { hit: false, k: n };
+  const k = 1 + Math.floor(Math.log(1 - Math.random()) / Math.log(1 - q));
+  if (locked || k <= n) return { hit: true, k };
+  return { hit: false, k: n };
+}
+function simGame(p) {
+  const st = newGame();
+  let highHits = 0;
+  while (true) {
+    if (st.pending) { spin(st, p); continue; }
+    const tier = st.tier, nST = p.st[tier], N = nST + p.hold, locked = st.locked;
+    const r = segment(p.q[tier], N, locked);
+    st.spins += r.k;
+    if (!r.hit) { st.over = true; break; }
+    if (!locked && r.k > nST) st.holdHits++;
+    if (tier === 'high') highHits++;
+    applyHit(st, p, tier);
+  }
+  st.highHits = highHits;
+  return st;
+}
+
+$('btnRun').onclick = () => {
+  const p = P();
+  const n = Math.max(1, Math.floor(+$('nTrials').value || 0));
+  if (!p.ok) { $('runInfo').textContent = '振り分けの合計が100%を超えています'; return; }
+  if (p.rush.low === 1) { $('runInfo').textContent = '下位の継続率100%だとゲームが終わらないので100未満にしてください'; return; }
+  const th = theory(p);
+  if (!isFinite(th.spins) || th.hits > 1e5) { $('runInfo').textContent = 'ゲームがほぼ終わらない設定です。継続率か次回濃厚の割合を下げてください'; return; }
+  const t0 = performance.now();
+  const pays = [];
+  let sumTotal = 0, sumEntries = 0, sumSpins = 0, sumPay = 0, sumHighHits = 0, sumHold = 0, maxPay = 0, maxChain = 0;
+  for (let g = 0; g < n; g++) {
+    const st = simGame(p);
+    sumTotal += st.total; sumEntries += st.entries; sumSpins += st.spins; sumPay += st.pay;
+    sumHighHits += st.highHits; sumHold += st.holdHits;
+    if (st.pay > maxPay) maxPay = st.pay;
+    if (st.max > maxChain) maxChain = st.max;
+    pays.push(st.pay);
+  }
+  const ms = performance.now() - t0;
+  const geP = k => pays.reduce((c, x) => c + (x >= k), 0) / n;
+
+  $('runInfo').textContent = `${n.toLocaleString()} ゲームを試行（総回転 ${sumSpins.toLocaleString()} 回, ${ms.toFixed(0)} ms）`;
+  const stat = (k, v, t) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div>${t ? `<div class="t">${t}</div>` : ''}</div>`;
+  $('stats').innerHTML =
+    stat('1ゲームの平均獲得', fmt(sumPay / n) + '発', '理論値 ' + fmt(th.pay) + '発') +
+    stat('1ゲームの平均当たり回数', (sumTotal / n).toFixed(2), '理論値 ' + th.hits.toFixed(2)) +
+    stat('1ゲームの平均回転数', (sumSpins / n).toFixed(1), '理論値 ' + th.spins.toFixed(1)) +
+    stat('上位到達率', pct(sumEntries / n), '理論値 ' + pct(th.entries)) +
+    stat('上位での平均連数', sumEntries ? (sumHighHits / sumEntries).toFixed(2) : '-', '昇格時の当たりは含まない') +
+    stat('残り保留での引き戻し', sumTotal ? pct(sumHold / sumTotal, 2) : '-', '全当たりに占める割合') +
+    stat('1万発以上', pct(geP(10000), 2)) +
+    stat('3万発以上', pct(geP(30000), 2)) +
+    stat('5万発以上', pct(geP(50000), 2)) +
+    stat('最高獲得 / 上位最高連', `${fmt(maxPay)} / ${maxChain}`);
+
+  // ヒストグラム（1ゲームの獲得出玉）
+  const edges = [[0,0],[1,1500],[1501,3000],[3001,6000],[6001,10000],[10001,20000],[20001,30000],[30001,50000],[50001,100000],[100001,Infinity]];
+  const buckets = edges.map(([a, b]) => ({
+    label: a === 0 && b === 0 ? '0発' : (b === Infinity ? `${fmt(a)}発〜` : `〜${fmt(b)}発`),
+    c: pays.reduce((c, x) => c + (x >= a && x <= b), 0),
+  }));
+  const mx = Math.max(...buckets.map(b => b.c));
+  $('hist').innerHTML = '<div style="color:var(--muted);margin-bottom:6px">1ゲームの獲得出玉の分布</div>' +
+    buckets.map(b => `<div class="bar"><div class="lbl">${b.label}</div><div><div class="fill" style="width:${(b.c / mx * 100).toFixed(2)}%"></div></div><div>${pct(b.c / n, 2)} (${b.c.toLocaleString()})</div></div>`).join('');
+};
+
+resetState();
+</script>
+</body>
+</html>
