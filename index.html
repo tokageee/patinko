@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ブルーロックRUSHシミュレータ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: 上部にプレイ画面（ステージ＋実況ログ）、その下に戦績・設定・統計。ピッチのラインを思わせる細い罫で区切る */
+:root{
+  --bg:#eef2f8; --panel:#ffffff; --fg:#0f1a2e; --muted:#5a6884; --line:#d3dbe8;
+  --accent:#0b4fd6; --accent-2:#00a3c4; --hit:#0b4fd6; --miss:#c3ccdb; --gold:#c98a00; --bad:#c2334d;
+  --stage:#0a1a3d; --stage-fg:#eaf1ff; --stage-line:#23396b;
+  --display:"Dela Gothic One","Zen Kaku Gothic New","Hiragino Sans",sans-serif;
+  --body:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#070d1a; --panel:#0e1729; --fg:#e6edf9; --muted:#8c9ab5; --line:#1f2c45;
+  --accent:#4d8dff; --accent-2:#2fd3ef; --hit:#4d8dff; --miss:#2a3854; --gold:#f2b632; --bad:#ff6b85;
+  --stage:#050b1a; --stage-fg:#eaf1ff; --stage-line:#1c2d52; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#070d1a; --panel:#0e1729; --fg:#e6edf9; --muted:#8c9ab5; --line:#1f2c45;
+  --accent:#4d8dff; --accent-2:#2fd3ef; --hit:#4d8dff; --miss:#2a3854; --gold:#f2b632; --bad:#ff6b85;
+  --stage:#050b1a; --stage-fg:#eaf1ff; --stage-line:#1c2d52; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+header h1{font-family:var(--display);font-weight:400;font-size:clamp(24px,3.6vw,34px);margin:0;letter-spacing:.02em;text-wrap:balance}
+header h1 span{color:var(--accent)}
+header p{margin:2px 0 0;color:var(--muted);font-size:13px;max-width:75ch}
+h2{font-family:var(--display);font-weight:400;font-size:17px;margin:0;letter-spacing:.03em}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.label{font-size:12px;color:var(--muted);letter-spacing:.06em}
+.hint{font-size:12px;color:var(--muted);margin:0}
+button{font-family:var(--body);font-weight:700;font-size:15px;border:0;border-radius:8px;padding:11px 16px;cursor:pointer;background:var(--accent);color:#fff}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+button:disabled{opacity:.5;cursor:wait}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent-2);outline-offset:2px}
+
+/* ===== プレイ画面 ===== */
+.play{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
+@media (max-width:900px){.play{grid-template-columns:minmax(0,1fr)}}
+.stage{--mode:var(--accent);position:relative;background:var(--stage);color:var(--stage-fg);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:18px;overflow:hidden;min-width:0;
+  background-image:linear-gradient(var(--stage-line) 1px,transparent 1px),linear-gradient(90deg,var(--stage-line) 1px,transparent 1px);background-size:100% 50%,50% 100%;background-position:center;
+  box-shadow:inset 0 0 0 2px var(--mode);transition:box-shadow .3s}
+.stage::after{content:"";position:absolute;left:50%;top:50%;width:150px;height:150px;border:1px solid var(--stage-line);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+.stage>*{position:relative;z-index:1}
+.stage[data-mode="attack"]{--mode:var(--accent-2)}
+.stage[data-mode="strata"]{--mode:var(--gold)}
+.stage[data-mode="fall"]{--mode:var(--bad)}
+.stage[data-mode="idle"]{--mode:var(--stage-line)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.mode{font-family:var(--display);font-size:15px;letter-spacing:.08em;padding:4px 12px;border-radius:999px;background:var(--mode);color:var(--stage)}
+.stage[data-mode="idle"] .mode{color:var(--stage-fg)}
+.spin{font-family:var(--mono);font-size:13px;opacity:.8}
+.counters{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 24px;align-items:end}
+.counters .k{font-size:12px;letter-spacing:.1em;opacity:.7}
+.chain{font-family:var(--display);font-size:clamp(56px,9vw,96px);line-height:1;color:var(--mode);transition:color .3s}
+.chain small{font-size:.32em;margin-left:4px;color:var(--stage-fg)}
+.total{font-family:var(--mono);font-weight:600;font-size:clamp(30px,5vw,48px);line-height:1;font-variant-numeric:tabular-nums;text-align:right}
+.total small{font-size:.4em;margin-left:4px;opacity:.7}
+.net{font-family:var(--mono);font-size:12px;opacity:.7;text-align:right}
+.banner{min-height:2.6em;display:flex;align-items:center;justify-content:center;text-align:center;font-family:var(--display);font-size:clamp(20px,3.4vw,30px);letter-spacing:.06em;color:var(--mode)}
+.banner.pop{animation:pop .45s ease-out}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
+.holds{display:flex;justify-content:center;gap:clamp(8px,2.5vw,18px)}
+.hold{display:flex;flex-direction:column;align-items:center;gap:6px}
+.hold b{width:clamp(40px,8vw,60px);aspect-ratio:1;border-radius:50%;border:2px solid var(--stage-line);background:transparent;display:grid;place-items:center;font-family:var(--display);font-weight:400;font-size:clamp(14px,2.6vw,20px);transition:background .2s,border-color .2s,transform .2s}
+.hold b.wait{border-color:var(--mode);animation:blink .5s infinite alternate}
+.hold b.on{background:var(--mode);border-color:var(--mode);color:var(--stage);transform:scale(1.12)}
+.hold b.off{border-color:var(--stage-line);opacity:.45}
+.hold span{font-size:11px;opacity:.65}
+@keyframes blink{to{border-color:transparent}}
+.gain{font-family:var(--mono);font-weight:600;font-size:22px;text-align:center;min-height:1.4em;color:var(--mode)}
+.ctrl{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ctrl button{flex:1 1 140px}
+.ctrl label{display:flex;align-items:center;gap:6px;font-size:13px}
+.ctrl select{font-family:var(--body);padding:6px 8px;border-radius:6px;border:1px solid var(--stage-line);background:var(--stage);color:var(--stage-fg)}
+.stage .ctrl button.ghost{color:var(--stage-fg);border-color:var(--stage-line)}
+
+.feed{display:flex;flex-direction:column;gap:10px;min-width:0}
+.log{flex:1;min-height:240px;max-height:520px;overflow:auto;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.ev{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 9px;border-radius:6px;background:var(--bg)}
+.ev .t{font-family:var(--mono);color:var(--muted);font-size:12px}
+.ev .amt{font-family:var(--mono);font-weight:600}
+.dots{display:inline-flex;gap:3px;vertical-align:middle;margin-right:6px}
+.dots b{width:10px;height:10px;border-radius:50%;background:var(--miss);display:inline-block}
+.dots b.on{background:var(--hit)}
+.ev.strata{outline:1px solid var(--gold)} .ev.strata .amt{color:var(--gold)}
+.ev.fall{background:transparent;border:1px dashed var(--bad)} .ev.fall .amt{color:var(--bad)}
+.ev.new{animation:slide .3s ease-out}
+@keyframes slide{from{transform:translateY(-6px);opacity:0}}
+.tag{font-size:11px;padding:0 6px;border-radius:4px;border:1px solid currentColor;margin-left:6px}
+.empty{color:var(--muted);font-size:13px}
+
+/* 戦績 */
+.rec{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:13px}
+.rec b{color:var(--accent)}
+.hist{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.chip{flex:0 0 auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-family:var(--mono);font-size:12px;line-height:1.3;text-align:center;background:var(--bg)}
+.chip b{display:block;font-size:15px;color:var(--accent)}
+.chip.big{border-color:var(--gold)} .chip.big b{color:var(--gold)}
+.chip.zero b{color:var(--bad)}
+
+/* 設定・統計 */
+details.panel>summary{cursor:pointer;font-family:var(--display);font-size:17px;letter-spacing:.03em;list-style:none}
+details.panel>summary::before{content:"＋ ";color:var(--accent)}
+details.panel[open]>summary::before{content:"－ "}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field .row{display:flex;align-items:center;gap:8px}
+.field input,.field select{font-family:var(--mono);font-size:14px;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);width:100%;min-width:0}
+.field .unit{font-size:12px;color:var(--muted);white-space:nowrap}
+.theory{font-family:var(--mono);font-size:13px;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px 16px;border-top:1px solid var(--line);padding-top:10px;margin:0}
+.theory div{display:flex;justify-content:space-between;gap:8px}
+.theory dt{color:var(--muted);font-family:var(--body)} .theory dd{margin:0}
+.statbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.statbar .field{flex:0 1 180px}
+.progress{flex:1 1 120px;height:4px;background:var(--line);border-radius:2px;overflow:hidden}.progress i{display:block;height:100%;width:0;background:var(--accent-2);transition:width .1s}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+@media (max-width:620px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--panel);padding:12px 14px;min-width:0}
+.kpi .v{font-family:var(--mono);font-weight:600;font-size:clamp(18px,2.4vw,24px);font-variant-numeric:tabular-nums;line-height:1.2}
+.kpi .s{font-size:12px;color:var(--muted)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.sub{display:flex;flex-direction:column;gap:8px;min-width:0}
+.sub h3{font-size:14px;margin:0}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;font-family:var(--mono);font-size:13px}
+th:first-child,td:first-child{text-align:left;font-family:var(--body)}
+th{color:var(--muted);font-weight:500;font-size:12px}
+.chart{width:100%;overflow-x:auto}.chart svg{display:block;width:100%;height:auto}
+.chart text{fill:var(--muted);font-family:var(--mono);font-size:10px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>エゴイスト<span>RUSH</span> シミュレータ</h1>
+    <p>eフィーバーブルーロック（SANKYO）のRUSHを1回ずつ遊べます。RUSH中は毎回転アタック発生（1/29）と転落（1/108）を抽選し、アタックは当該＋保留4個の当選数×1500個。総出玉は初当り（1050個）込みで表示します。</p>
+  </header>
+
+  <section class="play">
+    <div class="stage" id="stage" data-mode="idle">
+      <div class="top"><span class="mode" id="mode">待機中</span><span class="spin" id="spin">0G</span></div>
+      <div class="counters">
+        <span class="k">連チャン</span><span class="k" style="text-align:right">総出玉</span>
+        <div class="chain" id="chain">0<small>連</small></div>
+        <div><div class="total" id="total">0<small>個</small></div><div class="net" id="net">差玉換算 0個</div></div>
+      </div>
+      <div class="banner" id="banner">RUSHスタートで突入</div>
+      <div class="holds" id="holds"></div>
+      <div class="gain" id="gain"></div>
+      <div class="ctrl">
+        <button id="start">RUSHスタート</button>
+        <button id="skip" class="ghost">結果までスキップ</button>
+        <label for="speed">速度
+          <select id="speed"><option value="1">×1</option><option value="2" selected>×2</option><option value="4">×4</option></select></label>
+        <label for="auto"><input id="auto" type="checkbox"> 連続プレイ</label>
+      </div>
+    </div>
+
+    <div class="panel feed">
+      <h2>実況ログ</h2>
+      <div class="log" id="log"><p class="empty">RUSHスタートを押すと、アタックごとの結果がここに流れます。</p></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>今日の戦績</h2>
+    <div class="rec" id="rec"></div>
+    <div class="hist" id="hist"><p class="empty">まだプレイしていません。</p></div>
+  </section>
+
+  <details class="panel">
+    <summary>設定</summary>
+    <div class="fields">
+      <div class="field"><label class="label" for="pA">エゴイストアタック発生確率</label>
+        <div class="row"><span class="unit">1 /</span><input id="pA" type="number" step="0.1" min="1" value="29"></div></div>
+      <div class="field"><label class="label" for="pF">転落確率</label>
+        <div class="row"><span class="unit">1 /</span><input id="pF" type="number" step="0.1" min="1" value="108"></div></div>
+      <div class="field"><label class="label" for="miss">アタック失敗率（5回転すべてハズレ）</label>
+        <div class="row"><input id="miss" type="number" step="0.1" min="0.01" max="99.9" value="12.3"><span class="unit">%</span></div></div>
+      <div class="field"><label class="label" for="first">初当り出玉（総出玉に加算）</label>
+        <div class="row"><input id="first" type="number" step="50" min="0" value="1050"><span class="unit">個</span></div></div>
+      <div class="field"><label class="label" for="unit">1当選あたりの払い出し</label>
+        <div class="row"><input id="unit" type="number" step="50" min="0" value="1500"><span class="unit">個</span></div></div>
+      <div class="field"><label class="label" for="loss">電サポ中の出玉増減（差玉換算）</label>
+        <div class="row"><input id="loss" type="number" step="1" value="-5"><span class="unit">%</span></div></div>
+    </div>
+    <p class="hint">1回転あたりの当選率 p = 1 − 失敗率^(1/5)。現在 <span id="pOut"></span>。5/5当選でエゴストラタイム（転落なし・1当選以上確定のアタックを再実行）。アタック失敗時もRUSH継続、終了は転落のみ。</p>
+    <dl class="theory" id="theory"></dl>
+  </details>
+
+  <details class="panel" id="statsBox">
+    <summary>統計シミュレーション</summary>
+    <div class="statbar">
+      <div class="field"><label class="label" for="n">試行回数</label>
+        <select id="n"><option value="10000">1万回</option><option value="100000" selected>10万回</option><option value="1000000">100万回</option></select></div>
+      <button id="run">まとめて回す</button>
+      <div class="progress"><i id="bar"></i></div>
+    </div>
+    <section class="kpis" id="kpis"></section>
+    <div class="cols">
+      <div class="sub"><h3>総出玉の分布（払い出し）</h3><div class="chart" id="histPay"></div></div>
+      <div class="sub"><h3>連チャン数の分布</h3><div class="chart" id="histChain"></div></div>
+    </div>
+    <div class="cols">
+      <div class="sub"><h3>パーセンタイル</h3><div style="overflow-x:auto"><table id="pct"></table></div></div>
+      <div class="sub"><h3>到達確率</h3><div style="overflow-x:auto"><table id="reach"></table></div></div>
+    </div>
+  </details>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.round(n).toLocaleString('ja-JP');
+const pctf=(x,d=1)=>(x*100).toFixed(d)+'%';
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function params(){
+  const pA=1/Math.max(1,+$('pA').value), pF=1/Math.max(1,+$('pF').value);
+  const miss=Math.min(0.999,Math.max(0.0001,+$('miss').value/100));
+  return {pA,pF,miss,p:1-Math.pow(miss,1/5),unit:+$('unit').value,first:Math.max(0,+$('first').value||0),loss:+$('loss').value/100,n:+$('n').value};
+}
+function theory(P){
+  const q0=Math.pow(1-P.p,5),succ=1-q0,s=P.pA*succ;
+  const ekc=5*P.p/succ,p5c=Math.pow(P.p,5)/succ,es=P.unit*ekc/(1-p5c);
+  const perHit=P.unit*ekc+p5c*es,expSucc=s/P.pF;
+  return {cont:s/(s+P.pF),real:1/s,perHit,expSucc,total:P.first+expSucc*perHit,zero:P.pF/(s+P.pF)};
+}
+function attack(P,force){
+  let k,arr;
+  do{arr=[];k=0;for(let i=0;i<5;i++){const h=Math.random()<P.p;arr.push(h);if(h)k++}}while(force&&k===0);
+  return {k,arr};
+}
+function rushOnce(P,log){
+  let spins=0,hits=0,total=P.first,attacks=0;const ev=log?[]:null,th=P.pA+P.pF;
+  for(;;){
+    spins++;const r=Math.random();
+    if(r<P.pA){
+      attacks++;const a=attack(P,false);spins+=4;
+      if(ev)ev.push({type:'attack',spin:spins-4,arr:a.arr,k:a.k});
+      if(a.k>0){hits++;total+=a.k*P.unit}
+      if(a.k===5){let b;do{b=attack(P,true);spins+=5;hits++;total+=b.k*P.unit;if(ev)ev.push({type:'strata',spin:spins-4,arr:b.arr,k:b.k})}while(b.k===5)}
+    }else if(r<th){if(ev)ev.push({type:'fall',spin:spins});break}
+  }
+  return {spins,hits,total,attacks,ev};
+}
+
+/* ===== プレイ演出 ===== */
+const HOLD_NAMES=['当該','保留1','保留2','保留3','保留4'];
+let token=0,skipping=false,session=null;
+const history=[];
+function holdsHTML(){ $('holds').innerHTML=HOLD_NAMES.map((n,i)=>`<div class="hold"><b id="h${i}"></b><span>${n}</span></div>`).join('') }
+holdsHTML();
+const speed=()=>skipping?Infinity:+$('speed').value*(reduced?4:1);
+class Cancel{}
+async function wait(ms,my){
+  const s=speed(); if(s!==Infinity) await new Promise(r=>setTimeout(r,ms/s));
+  if(my!==token) throw new Cancel();
+}
+function setMode(m,label){ $('stage').dataset.mode=m; $('mode').textContent=label }
+function banner(text){ const b=$('banner'); b.textContent=text; b.classList.remove('pop'); void b.offsetWidth; if(!skipping)b.classList.add('pop') }
+function showScore(){
+  const P=session.P;
+  $('chain').innerHTML=`${session.chain}<small>連</small>`;
+  $('total').innerHTML=`${fmt(session.total)}<small>個</small>`;
+  $('net').textContent=`差玉換算 ${fmt(session.total*(1+P.loss))}個`;
+  $('spin').textContent=session.spin+'G';
+}
+async function countUp(from,to,my){
+  const steps=skipping?1:14;
+  for(let i=1;i<=steps;i++){ session.total=Math.round(from+(to-from)*i/steps); showScore(); if(i<steps) await wait(35,my) }
+}
+async function tickTo(target,my){
+  const gap=target-session.spin; if(gap<=0) return;
+  const frames=Math.min(gap,40);
+  for(let f=1;f<=frames;f++){ session.spin=Math.round(session.spin+(target-session.spin)/(frames-f+1)); showScore(); await wait(30,my) }
+  session.spin=target; showScore();
+}
+function pushLog(e){
+  const P=session.P,el=document.createElement('div');
+  if(e.type==='fall'){
+    el.className='ev fall new';
+    el.innerHTML=`<span class="t">${e.spin}G</span><span>転落 — RUSH終了（${session.chain}連）</span><span class="amt">END</span>`;
+  }else{
+    const dots='<span class="dots">'+e.arr.map(h=>`<b class="${h?'on':''}"></b>`).join('')+'</span>';
+    const name=e.type==='strata'?'エゴストラタイム':'アタック';
+    const res=e.k===0?'ハズレ（継続）':`${session.chain}連目 ${e.k}/5${e.k===5?'<span class="tag">エゴストラ</span>':''}`;
+    el.className='ev new'+(e.type==='strata'?' strata':'');
+    el.innerHTML=`<span class="t">${e.spin}G</span><span>${dots}${name}　${res}</span><span class="amt">${e.k?'+'+fmt(e.k*P.unit):'±0'}</span>`;
+  }
+  const log=$('log'); if(log.querySelector('.empty')) log.innerHTML='';
+  log.prepend(el);
+}
+
+async function playRush(){
+  const my=++token; skipping=false;
+  const P=params(), r=rushOnce(P,true);
+  session={P,r,chain:0,total:0,spin:0};
+  $('log').innerHTML=''; $('gain').textContent=''; holdsHTML();
+  setMode('rush','RUSH中'); banner(P.first?`初当り ${fmt(P.first)}個 → RUSH突入！`:'エゴイストRUSH 突入！'); showScore();
+  try{ await countUp(0,P.first,my) }catch(err){ if(err instanceof Cancel) return; throw err }
+  try{
+    await wait(900,my);
+    for(const e of r.ev){
+      setMode(session.strata?'strata':'rush',session.strata?'エゴストラタイム':'RUSH中');
+      if(e.type==='strata'){ /* 転落なし */ session.spin=e.spin; showScore() }
+      else { banner(''); await tickTo(e.spin,my) }
+      if(e.type==='fall'){
+        setMode('fall','転落'); banner('転落… RUSH終了'); $('gain').textContent=''; holdsHTML();
+        session.spin=e.spin; showScore(); pushLog(e); break;
+      }
+      const strata=e.type==='strata';
+      setMode(strata?'strata':'attack',strata?'エゴストラタイム':'エゴイストアタック');
+      banner(strata?'エゴストラタイム 当選確定！':'エゴイストアタック発生！');
+      holdsHTML(); $('gain').textContent='';
+      for(let i=0;i<5;i++) $('h'+i).className='';
+      await wait(800,my);
+      let k=0;
+      for(let i=0;i<5;i++){
+        const h=$('h'+i); h.className='wait'; await wait(480,my);
+        if(e.arr[i]){k++; h.className='on'; h.textContent='当'; $('gain').textContent=`+${fmt(k*P.unit)}個`}
+        else {h.className='off'; h.textContent='×'}
+        await wait(160,my);
+      }
+      if(e.k>0){
+        session.chain++;
+        banner(e.k===5?'5/5 完全突破！エゴストラタイムへ':`${session.chain}連目！ ${fmt(e.k*P.unit)}個`);
+        await countUp(session.total,session.total+e.k*P.unit,my);
+      }else banner('ハズレ… RUSHは継続');
+      session.strata=e.k===5;
+      pushLog(e);
+      await wait(e.k===5?1400:1000,my);
+    }
+  }catch(err){ if(!(err instanceof Cancel)) throw err; return }
+  finish(my);
+}
+function finish(my){
+  if(my!==token) return;
+  const s=session; skipping=false;
+  history.unshift({chain:s.chain,total:s.total});
+  renderHistory();
+  if($('auto').checked) setTimeout(()=>{ if(my===token) playRush() },1800/+$('speed').value);
+}
+function renderHistory(){
+  const n=history.length,P=params();
+  const sum=history.reduce((a,h)=>a+h.total,0),sumC=history.reduce((a,h)=>a+h.chain,0);
+  const best=history.reduce((a,h)=>Math.max(a,h.total),0);
+  $('rec').innerHTML=`<span>RUSH <b>${n}</b>回</span><span>平均 <b>${(sumC/n).toFixed(2)}</b>連 / <b>${fmt(sum/n)}</b>個</span><span>最高 <b>${fmt(best)}</b>個</span><span>合計 <b>${fmt(sum)}</b>個（差玉 ${fmt(sum*(1+P.loss))}個）</span>`;
+  $('hist').innerHTML=history.slice(0,60).map(h=>`<div class="chip ${h.total>=20000?'big':''} ${h.chain===0?'zero':''}"><b>${h.chain}連</b>${fmt(h.total)}個</div>`).join('');
+}
+$('start').addEventListener('click',playRush);
+$('skip').addEventListener('click',()=>{ if(!session||!session.r) return; skipping=true });
+
+/* ===== 統計 ===== */
+let running=false;
+function run(){
+  if(running) return; running=true;
+  const P=params(); $('run').disabled=true;
+  const N=P.n,totals=new Float64Array(N),chains=new Uint16Array(N);
+  let sumT=0,sumH=0,sumS=0,sumA=0,i=0;
+  (function step(){
+    const end=Math.min(N,i+20000);
+    for(;i<end;i++){const r=rushOnce(P,false);totals[i]=r.total;chains[i]=r.hits;sumT+=r.total;sumH+=r.hits;sumS+=r.spins;sumA+=r.attacks}
+    $('bar').style.width=(i/N*100)+'%';
+    if(i<N){setTimeout(step,0);return}
+    render(P,{N,totals,chains,avgT:sumT/N,avgH:sumH/N,avgS:sumS/N,avgA:sumA/N});
+    $('run').disabled=false;running=false;
+  })();
+}
+function render(P,R){
+  const T=theory(P),net=1+P.loss;
+  const sorted=Float64Array.from(R.totals).sort(),q=x=>sorted[Math.min(R.N-1,Math.floor(x*R.N))];
+  const zero=R.chains.reduce((c,v)=>c+(v===0),0)/R.N;
+  $('kpis').innerHTML=[
+    ['平均総出玉',fmt(R.avgT)+'個','理論値 '+fmt(T.total)+'個'],
+    ['差玉換算（'+(P.loss*100).toFixed(0)+'%）',fmt(R.avgT*net)+'個','電サポ増減を反映'],
+    ['平均連チャン数',R.avgH.toFixed(2)+'回','継続率 '+pctf(R.avgH/(R.avgH+1))+'（理論 '+pctf(T.cont)+'）'],
+    ['当りなしで転落',pctf(zero),'平均 '+fmt(R.avgS)+'回転 / アタック '+R.avgA.toFixed(1)+'回'],
+  ].map(([l,v,s])=>`<div class="kpi"><div class="label">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
+  const bw=3000,maxBin=20,pb=new Array(maxBin+2).fill(0);
+  for(let j=0;j<R.N;j++){const t=R.totals[j];pb[R.chains[j]===0?0:Math.min(maxBin+1,Math.max(1,Math.ceil(t/bw)))]++}
+  bars($('histPay'),pb.map(c=>c/R.N),pb.map((_,b)=>b===0?'0連':b===maxBin+1?(maxBin*bw/1000)+'k+':((b*bw)/1000)+'k'),
+    b=>b===0?`0連（初当りのみ ${fmt(P.first)}個）`:b===maxBin+1?`${fmt(maxBin*bw)}個超`:`${fmt((b-1)*bw+1)}〜${fmt(b*bw)}個`);
+  const maxC=15,cb=new Array(maxC+2).fill(0);
+  for(const c of R.chains)cb[Math.min(maxC+1,c)]++;
+  bars($('histChain'),cb.map(c=>c/R.N),cb.map((_,i)=>i===maxC+1?(maxC+1)+'+':String(i)),i=>i===maxC+1?`${maxC+1}連以上`:`${i}連`);
+  const rows=[['10%',0.1],['25%',0.25],['中央値',0.5],['75%',0.75],['90%',0.9],['99%',0.99],['99.9%',0.999]];
+  $('pct').innerHTML='<tr><th>位置</th><th>払い出し</th><th>差玉換算</th></tr>'+rows.map(([l,x])=>`<tr><td>${l}</td><td>${fmt(q(x))}</td><td>${fmt(q(x)*net)}</td></tr>`).join('')+
+    `<tr><td>最大</td><td>${fmt(sorted[R.N-1])}</td><td>${fmt(sorted[R.N-1]*net)}</td></tr>`;
+  $('reach').innerHTML='<tr><th>総出玉</th><th>到達確率</th><th>1/x</th></tr>'+[1500,5000,10000,15000,20000,30000,50000,100000].map(v=>{
+    let c=0;for(const t of R.totals)if(t>=v)c++;const pr=c/R.N;
+    return `<tr><td>${fmt(v)}個以上</td><td>${pctf(pr,2)}</td><td>${pr>0?'1/'+(1/pr).toFixed(1):'—'}</td></tr>`}).join('');
+}
+function bars(el,vals,labels,tip){
+  const W=520,H=210,L=36,B=24,Tp=8,n=vals.length,mx=Math.max(...vals,1e-9);
+  const top=Math.ceil(mx*100/5)*5/100||0.05,bw=(W-L-4)/n;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img">`;
+  for(let g=0;g<=4;g++){const v=top*g/4,y=Tp+(H-B-Tp)*(1-g/4);
+    s+=`<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="1"/><text x="${L-4}" y="${y+3}" text-anchor="end">${(v*100).toFixed(v*100<10?1:0)}%</text>`}
+  vals.forEach((v,i)=>{const h=(H-B-Tp)*v/top,x=L+i*bw+1,y=H-B-h;
+    s+=`<rect x="${x}" y="${y}" width="${Math.max(1,bw-2)}" height="${h}" fill="var(--accent)" rx="1"><title>${tip(i)}：${pctf(v,2)}</title></rect>`;
+    if(i%(n>14?2:1)===0)s+=`<text x="${x+bw/2-1}" y="${H-8}" text-anchor="middle">${labels[i]}</text>`});
+  el.innerHTML=s+'</svg>';
+}
+function updateTheory(){
+  const P=params(),T=theory(P);
+  $('pOut').textContent=`${(P.p*100).toFixed(2)}%（1/${(1/P.p).toFixed(2)}）`;
+  $('theory').innerHTML=[['実質大当り確率','1/'+T.real.toFixed(1)],['継続率',pctf(T.cont)],['大当り1回の平均',fmt(T.perHit)+'個'],['平均連チャン数',T.expSucc.toFixed(2)+'回'],['RUSH1回の期待出玉',fmt(T.total)+'個'],['当りなし転落率',pctf(T.zero)]]
+    .map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+}
+['pA','pF','miss','unit','first','loss'].forEach(id=>$(id).addEventListener('input',updateTheory));
+$('run').addEventListener('click',run);
+let statsDone=false;
+$('statsBox').addEventListener('toggle',()=>{ if($('statsBox').open&&!statsDone){statsDone=true;run()} });
+updateTheory();
+playRush();
+</script>
+</body>
+</html>
