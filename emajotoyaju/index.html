@@ -199,7 +199,7 @@
         <div>分岐成功 <b id="cWin">0</b></div>
         <div>ループ上乗せ <b id="cLoop">0</b></div>
         <div>RUSH回転 <b id="cSpins">0</b></div>
-        <div>獲得 <b id="cPay">0</b> 個</div>
+        <div>獲得（初当り込み） <b id="cPay">0</b> 個</div>
       </div>
       <div class="row">
         <button class="primary" id="btnDraw">1回転（Space）</button>
@@ -463,6 +463,7 @@ let autoTimer = null;
 function stopAuto() { clearInterval(autoTimer); autoTimer = null; $('btnAuto').classList.remove('on'); $('btnAuto').textContent = '▶ オート（A）'; }
 function toggleAuto() {
   if (autoTimer) return stopAuto();
+  if (s.phase === 'end') reset();  // 終了後に押したら最初からやり直してオート開始
   $('btnAuto').classList.add('on'); $('btnAuto').textContent = '■ 停止（A）';
   autoTimer = setInterval(() => {
     if (s.phase === 'end') {

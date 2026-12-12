@@ -177,7 +177,7 @@
         <div>連チャン <b id="cChain">0</b></div>
         <div>RUSH回転 <b id="cSpins">0</b></div>
         <div>10R <b id="c10">0</b></div>
-        <div>獲得 <b id="cPay">0</b> 発</div>
+        <div>獲得（初当り込み） <b id="cPay">0</b> 発</div>
         <div>今日の最高 <b id="cBest">0</b> 連</div>
       </div>
       <div class="row">
@@ -304,7 +304,7 @@ function render(res) {
   $('dCont').textContent = `→ 継続率 ${pct(p.cont)}（時短中 ${pct(p.contJ)} ＋ 残り保留 ${pct(p.cont - p.contJ)}）`;
   $('fJ').textContent = p.jitan; $('fH').textContent = p.hold;
   $('warn').textContent = p.q <= 0 ? '大当り確率が不正です（1以上を入れてください）' : '';
-  $('setSum').innerHTML = `1/${+num($('odds').value).toFixed(2)} × (時短${p.jitan}＋保留${p.hold}) → <b>継続率 ${pct(p.cont)}</b> ／ 電チュー10R ${+(p.d10 * 100).toFixed(1)}% ／ 平均 ${isFinite(t.chain) ? t.chain.toFixed(2) : '∞'}連・${isFinite(t.pay) ? fmt(t.pay) : '∞'}発`;
+  $('setSum').innerHTML = `1/${+num($('odds').value).toFixed(2)} × (時短${p.jitan}＋保留${p.hold}) → <b>継続率 ${pct(p.cont)}</b> ／ 電チュー10R ${+(p.d10 * 100).toFixed(1)}% ／ 平均 ${isFinite(t.chain) ? t.chain.toFixed(2) : '∞'}連・${isFinite(t.pay) ? fmt(t.pay) : '∞'}発（初当り込み）`;
 
   // 状態
   const box = $('stateBox');
@@ -386,6 +386,7 @@ let autoTimer = null;
 function stopAuto() { clearInterval(autoTimer); autoTimer = null; $('btnAuto').classList.remove('on'); $('btnAuto').textContent = '▶ オート（A）'; }
 function toggleAuto() {
   if (autoTimer) return stopAuto();
+  if (s.phase === 'end') reset();  // 終了後に押したら最初からやり直してオート開始
   $('btnAuto').classList.add('on'); $('btnAuto').textContent = '■ 停止（A）';
   const tick = () => {
     if (s.phase === 'end') {
@@ -466,7 +467,7 @@ $('btnRun').onclick = () => {
     const stat = (k, v, tt) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="t">${tt || ''}</div></div>`;
     $('stats').innerHTML =
       stat('平均連チャン（初当り含む）', r.avgC.toFixed(2) + '連', `理論値 ${t.chain.toFixed(2)}連`) +
-      stat('平均獲得出玉', fmt(r.avgP) + '発', `理論値 ${fmt(t.pay)}発`) +
+      stat('平均獲得出玉（初当り込み）', fmt(r.avgP) + '発', `理論値 ${fmt(t.pay)}発`) +
       stat('出玉の中央値', fmt(quant(ps, 0.5)) + '発', `上位10%: ${fmt(quant(ps, 0.9))}発以上`) +
       stat('単発（RUSH 1回で終了）', pct(1 - ge(2)), `理論値 ${pct(1 - p.cont)}`) +
       stat('10連以上', pct(ge(10)), `理論値 ${pct(Math.pow(p.cont, 9))}`) +
@@ -480,7 +481,7 @@ $('btnRun').onclick = () => {
     // 出玉分布
     const pb = [[0, 999], [1000, 2999], [3000, 4999], [5000, 9999], [10000, 19999], [20000, 29999], [30000, Infinity]];
     const pc = pb.map(([a, b]) => r.pays.filter(x => x >= a && x <= b).length);
-    drawHist('histPay', '獲得出玉の分布', pb.map(([a, b]) => b === Infinity ? `${a / 1000}千発以上` : a === 0 ? '1千発未満' : `${a / 1000}〜${(b + 1) / 1000}千発`), pc, N);
+    drawHist('histPay', '獲得出玉の分布（初当り込み）', pb.map(([a, b]) => b === Infinity ? `${a / 1000}千発以上` : a === 0 ? '1千発未満' : `${a / 1000}〜${(b + 1) / 1000}千発`), pc, N);
     $('runInfo').textContent = `${fmt(N)}回の初当りを試行（${((performance.now() - t0) / 1000).toFixed(2)}秒）`;
   }, 20);
 };
