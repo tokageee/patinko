@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>e魔女と野獣 復讐RUSHシミュレーター</title>
+<style>
+  :root {
+    --bg: #0e0b12; --panel: #18131f; --line: #33283f; --text: #ede6f2; --muted: #9a8fa8;
+    --blood: #e0304e; --blood-d: #b81f3b; --witch: #a46bff; --gold: #ffcc4d; --beast: #ff7a2f; --ok: #5fd99a; --ng: #8a8098;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
+  a.back { color: var(--muted); font-size: 13px; text-decoration: none; }
+  a.back:hover { color: var(--text); }
+  h1 { font-size: 22px; margin: 6px 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; line-height: 1.6; }
+  .grid { display: grid; gap: 16px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  h2 { font-size: 15px; margin: 0 0 12px; color: var(--muted); font-weight: 600; }
+  h3 { font-size: 13px; margin: 16px 0 6px; font-weight: 700; }
+  input[type=number] { width: 100%; background: #0a080d; color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 8px; font-size: 14px; text-align: right; }
+  select { background: #0a080d; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 14px; }
+  button { background: #2a2134; color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+    padding: 9px 14px; font-size: 14px; cursor: pointer; }
+  button:hover { background: #342942; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--blood-d); border-color: var(--blood-d); color: #fff; font-weight: 700; }
+  button.primary:hover { filter: brightness(1.12); }
+  button.auto.on { background: var(--ok); border-color: var(--ok); color: #0e0b12; font-weight: 700; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .lbl-s { font-size: 13px; color: var(--muted); }
+
+  /* 設定：普段は1行の要約、開くと3列 */
+  details.settings { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  details.settings > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px;
+    flex-wrap: wrap; padding: 12px 16px; border-radius: 10px; }
+  details.settings > summary::-webkit-details-marker { display: none; }
+  details.settings > summary:hover { background: #1f1928; }
+  details.settings > summary .ttl { font-size: 15px; font-weight: 600; color: var(--muted); }
+  details.settings > summary .ttl::before { content: '▸'; display: inline-block; margin-right: 6px; transition: transform .15s; }
+  details.settings[open] > summary .ttl::before { transform: rotate(90deg); }
+  details.settings > summary .sum { font-size: 13px; font-variant-numeric: tabular-nums; }
+  details.settings > summary .sum b { color: var(--blood); }
+  details.settings > summary .tog { margin-left: auto; font-size: 12px; color: var(--muted); border: 1px solid var(--line);
+    border-radius: 6px; padding: 3px 10px; }
+  details.settings[open] > summary { border-bottom: 1px solid var(--line); border-radius: 10px 10px 0 0; }
+  .settings-body { padding: 0 16px 16px; }
+  .settings-cols { display: grid; gap: 0 24px; grid-template-columns: 1fr 1fr 1fr; }
+  @media (max-width: 860px) { .settings-cols { grid-template-columns: 1fr; } }
+  .params { display: grid; grid-template-columns: 1fr 84px; gap: 7px 10px; align-items: center; font-size: 13.5px; align-self: start; }
+  .params .derived { grid-column: 1 / -1; font-size: 12px; color: var(--muted); margin-top: -3px; }
+  .params .rest { text-align: right; padding-right: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .unitin { display: flex; align-items: center; gap: 4px; }
+  .unitin span { color: var(--muted); font-size: 13px; }
+  .warn { color: var(--blood); font-size: 12px; min-height: 16px; margin-top: 6px; }
+  .notes { font-size: 12.5px; color: var(--muted); line-height: 1.7; margin-top: 6px; }
+  .notes b { color: var(--text); }
+
+  /* 1回転ずつ */
+  .state { text-align: center; padding: 18px 8px; border-radius: 10px; margin-bottom: 12px; border: 2px solid var(--line); transition: all .15s; }
+  .state .name { font-size: 22px; font-weight: 800; }
+  .state .desc { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .state.start { border-color: var(--witch); } .state.start .name { color: var(--witch); }
+  .state.rush { border-color: var(--blood); background: rgba(224,48,78,.07); } .state.rush .name { color: var(--blood); }
+  .state.bunki { border-color: var(--gold); background: rgba(255,204,77,.08); } .state.bunki .name { color: var(--gold); }
+  .state.beast { border-color: var(--beast); background: rgba(255,122,47,.09); } .state.beast .name { color: var(--beast); }
+  .state.sbeast { border-color: var(--gold); background: linear-gradient(90deg, rgba(255,122,47,.12), rgba(255,204,77,.12)); } .state.sbeast .name { color: var(--gold); }
+  .state.end { border-color: var(--ng); background: rgba(138,128,152,.08); } .state.end .name { color: var(--ng); }
+  .st { margin: 0 auto 10px; max-width: 460px; min-height: 30px; }
+  .st .lab { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+  .st .track { height: 12px; background: #0a080d; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .st .used { height: 100%; background: var(--blood); width: 0; transition: width .1s; }
+  .st .used.hold { background: var(--witch); } .st .used.gold { background: var(--gold); }
+  .result { font-size: 24px; font-weight: 800; text-align: center; min-height: 34px; margin: 4px 0 10px; }
+  .result.hit { color: var(--blood); } .result.big { color: var(--gold); } .result.beast { color: var(--beast); } .result.miss { color: var(--ng); }
+  .counter { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+  .counter b { color: var(--text); font-size: 18px; font-variant-numeric: tabular-nums; }
+  .log { height: 220px; overflow-y: auto; font-size: 13px; font-family: ui-monospace, Consolas, monospace;
+    background: #0a080d; border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-top: 12px; }
+  .log div { padding: 1px 0; }
+  .log .h { color: var(--blood); } .log .g { color: var(--gold); font-weight: 700; } .log .bst { color: var(--beast); font-weight: 700; }
+  .log .m { color: var(--ng); } .log .w { color: var(--witch); font-weight: 700; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-top: 10px; min-height: 44px; }
+  .chip { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 8px; padding: 4px 9px; font-size: 12px; text-align: center; background: #0a080d; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .chip b { display: block; font-size: 14px; color: var(--blood); }
+  .chip.first b { color: var(--witch); } .chip.bunki b { color: var(--gold); } .chip.beast b { color: var(--beast); }
+
+  /* 大量試行 */
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; margin-top: 12px; }
+  .stat { background: #0a080d; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  .stat .k { font-size: 12px; color: var(--muted); }
+  .stat .v { font-size: 20px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .stat .t { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .hists { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 14px; }
+  @media (max-width: 800px) { .hists { grid-template-columns: 1fr; } }
+  .hist { font-size: 12px; font-variant-numeric: tabular-nums; }
+  .hist .cap { color: var(--muted); margin-bottom: 6px; }
+  .bar { display: grid; grid-template-columns: 104px 1fr 60px; gap: 8px; align-items: center; margin: 3px 0; }
+  .bar .fill { height: 13px; background: var(--blood-d); border-radius: 3px; min-width: 1px; }
+  .bar .lbl { color: var(--muted); text-align: right; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="../">← シミュレーター集</a>
+  <h1>🥀 e魔女と野獣 復讐RUSHシミュレーター</h1>
+  <div class="sub">e魔女と野獣（藤商事・ラッキートリガー搭載ST機）の大当り後を再現します。復讐RUSHはST75回転・1/95で継続率約55%。初回RUSHの大当りは必ず<b style="color:var(--gold)">運命分岐</b>へ進み、約50%で6000個／9000個に上乗せされ、出玉上乗せループ（BEAST ATTACK 3000個×約65%／超BEAST ATTACK 6000個×約30%）に入ります。2回目以降のRUSHは52%で運命分岐、48%でBIG1500BONUSです。</div>
+
+  <div class="grid">
+    <details class="settings" id="settingsBox">
+      <summary>
+        <span class="ttl">設定</span>
+        <span class="sum" id="setSum"></span>
+        <span class="tog" id="setTog">開く</span>
+      </summary>
+      <div class="settings-body">
+        <div class="settings-cols">
+          <div>
+            <h3 style="color:var(--blood)">復讐RUSH</h3>
+            <div class="params">
+              <label for="odds">RUSH中の大当り確率</label><div class="unitin"><span>1/</span><input id="odds" type="number" min="1" step="0.1" value="95"></div>
+              <label for="st">ST回数</label><input id="st" type="number" min="0" step="1" value="75">
+              <label for="hold">残り保留（個）</label><input id="hold" type="number" min="0" max="4" step="1" value="0">
+              <div class="derived" id="dCont"></div>
+              <label for="rBunki">2回目以降の運命分岐率 %</label><input id="rBunki" type="number" min="0" max="100" step="0.1" value="52">
+              <label for="pBig">BIG BONUS 出玉</label><input id="pBig" type="number" min="0" step="100" value="1500">
+            </div>
+            <h3 style="color:var(--witch)">初当り（ヘソ）</h3>
+            <div class="params">
+              <label for="p0">初当り出玉</label><input id="p0" type="number" min="0" step="100" value="400">
+              <label for="r0Rush">→ 復讐RUSH %</label><input id="r0Rush" type="number" min="0" max="100" step="0.1" value="50">
+              <label for="r0Bunki">→ 運命分岐直行 %</label><input id="r0Bunki" type="number" min="0" max="100" step="0.1" value="1">
+              <label>→ 通常時 %</label><div class="rest" id="r0Norm">49</div>
+            </div>
+          </div>
+          <div>
+            <h3 style="color:var(--gold)">運命分岐（突入で3000個保証）</h3>
+            <div class="params">
+              <label for="f9">9000個＋超BEAST ATTACK %</label><input id="f9" type="number" min="0" max="100" step="0.1" value="21">
+              <label for="f6">6000個＋BEAST ATTACK %</label><input id="f6" type="number" min="0" max="100" step="0.1" value="29">
+              <label>3000個＋復讐RUSH %</label><div class="rest" id="f3">50</div>
+              <label for="p9">成功（大）の出玉</label><input id="p9" type="number" min="0" step="100" value="9000">
+              <label for="p6">成功（小）の出玉</label><input id="p6" type="number" min="0" step="100" value="6000">
+              <label for="p3">失敗の出玉</label><input id="p3" type="number" min="0" step="100" value="3000">
+            </div>
+          </div>
+          <div>
+            <h3 style="color:var(--beast)">出玉上乗せループ</h3>
+            <div class="params">
+              <label for="lB">BEAST ATTACK ループ率 %</label><input id="lB" type="number" min="0" max="99" step="0.1" value="65">
+              <label for="pB">　1回の上乗せ出玉</label><input id="pB" type="number" min="0" step="100" value="3000">
+              <label for="lS">超BEAST ATTACK ループ率 %</label><input id="lS" type="number" min="0" max="99" step="0.1" value="30">
+              <label for="pS">　1回の上乗せ出玉</label><input id="pS" type="number" min="0" step="100" value="6000">
+              <div class="derived" id="dLoop"></div>
+            </div>
+            <div class="row" style="margin-top:12px"><span class="lbl-s">出玉の数え方</span>
+              <select id="payMode">
+                <option value="1" selected>払い出し</option>
+                <option value="0.9333">差玉（1カウント入賞1個を差し引く）</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="warn" id="warn"></div>
+        <div class="notes">
+          <b>流れ</b>：初当り（400個）→ 約51%でRUSH（うち1%は運命分岐直行）→ 復讐RUSH（ST75回）→ 初回の大当りは運命分岐確定 → 成功なら上乗せループ、失敗でも3000個獲得して復讐RUSHへ戻る。ループが途切れた時も復讐RUSH（2回目以降扱い）へ戻ります。RUSH終了はST75回転を当たりなしで消化したときだけです。<br>
+          <b>数値の出典</b>：1/95・ST75回・継続率約55%・RUSH突入率約51%はDMMぱちタウンの機種ページです。ヘソ振り分け・運命分岐振り分け（21/29/50%）・2回目以降の52%/48%・ループ率はななプレス・やんちゃプレス・グリーンべるとの解析値で、3サイトとも一致しています。<br>
+          ※運命分岐の6000個／9000個は、ループの1回目まで含んだ合計として扱っています。その後は1回ごとにループ率で上乗せし、途切れたら復讐RUSHへ戻ります。<br>
+          ※ぱちタウンの「初当り1回あたり期待出玉 3,146玉」は、チャージ（1/2799・300個）と電サポ中の出玉減少（-5%）を含んだ差玉の値です。本シミュレーターは図柄揃いの大当りから計算しているため、数字は一致しません。
+        </div>
+      </div>
+    </details>
+
+    <section>
+      <h2>1回転ずつ回す</h2>
+      <div class="row" style="margin-bottom:12px">
+        <span class="lbl-s">開始地点</span>
+        <select id="startMode">
+          <option value="rush" selected>復讐RUSH突入から（初回RUSH）</option>
+          <option value="first">初当りから（RUSH突入抽選あり）</option>
+        </select>
+      </div>
+      <div id="stateBox" class="state start">
+        <div class="name" id="stateName">-</div>
+        <div class="desc" id="stateDesc"></div>
+      </div>
+      <div class="st" id="stBar">
+        <div class="lab"><span id="stLab"></span><span id="stLeft"></span></div>
+        <div class="track"><div class="used" id="stUsed"></div></div>
+      </div>
+      <div class="result" id="result">&nbsp;</div>
+      <div class="counter">
+        <div>RUSH当選 <b id="cHits">0</b></div>
+        <div>運命分岐 <b id="cBunki">0</b></div>
+        <div>分岐成功 <b id="cWin">0</b></div>
+        <div>ループ上乗せ <b id="cLoop">0</b></div>
+        <div>RUSH回転 <b id="cSpins">0</b></div>
+        <div>獲得 <b id="cPay">0</b> 個</div>
+      </div>
+      <div class="row">
+        <button class="primary" id="btnDraw">1回転（Space）</button>
+        <button id="btnToHit">次のイベントまで（Enter）</button>
+        <button id="btnToEnd">RUSH終了まで</button>
+        <button id="btnReset">最初から</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="btnAuto" class="auto">▶ オート（A）</button>
+        <label class="lbl-s">速さ
+          <select id="autoSpeed">
+            <option value="400">ゆっくり</option>
+            <option value="120" selected>ふつう</option>
+            <option value="40">速い</option>
+            <option value="5">最速</option>
+          </select></label>
+        <label class="lbl-s"><input type="checkbox" id="autoStopHit" checked> 当たり・分岐で止める</label>
+        <label class="lbl-s"><input type="checkbox" id="autoNext"> 終了後も最初から続ける</label>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="log" id="log"></div>
+    </section>
+
+    <section>
+      <h2>大量試行シミュレーション</h2>
+      <div class="row">
+        <label class="lbl-s">開始地点
+          <select id="bulkMode">
+            <option value="rush" selected>復讐RUSH突入1回あたり</option>
+            <option value="first">初当り1回あたり</option>
+          </select></label>
+        <label class="lbl-s">回数 <input id="nTrials" type="number" min="1" step="1" value="100000" style="width:120px"></label>
+        <button class="primary" id="btnRun">実行</button>
+        <span id="runInfo" class="lbl-s"></span>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="hists">
+        <div class="hist" id="histPay"></div>
+        <div class="hist" id="histHits"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const num = v => { v = parseFloat(v); return isNaN(v) ? 0 : v; };
+const pc = id => Math.min(100, Math.max(0, num($(id).value))) / 100;
+const cnt = (v, max = Infinity) => Math.min(max, Math.max(0, Math.floor(num(v))));
+const pct = (x, d = 1) => (x * 100).toFixed(d) + '%';
+const fmt = x => Math.round(x).toLocaleString();
+
+// ---------- 設定 ----------
+function P() {
+  const o = num($('odds').value), k = num($('payMode').value) || 1;
+  const p = {
+    q: o >= 1 ? 1 / o : 0, st: cnt($('st').value), hold: cnt($('hold').value, 4),
+    rBunki: pc('rBunki'),
+    r0Rush: pc('r0Rush'), r0Bunki: pc('r0Bunki'),
+    f9: pc('f9'), f6: pc('f6'),
+    lB: Math.min(0.99, pc('lB')), lS: Math.min(0.99, pc('lS')),
+    pay: { p0: num($('p0').value) * k, big: num($('pBig').value) * k, p3: num($('p3').value) * k, p6: num($('p6').value) * k,
+           p9: num($('p9').value) * k, pB: num($('pB').value) * k, pS: num($('pS').value) * k },
+    ok: true,
+  };
+  if (p.r0Rush + p.r0Bunki > 1 + 1e-9 || p.f9 + p.f6 > 1 + 1e-9) p.ok = false;
+  p.r0Norm = Math.max(0, 1 - p.r0Rush - p.r0Bunki);
+  p.f3 = Math.max(0, 1 - p.f9 - p.f6);
+  p.n = p.st + p.hold;
+  p.cont = 1 - Math.pow(1 - p.q, p.n);
+  return p;
+}
+// 理論値（期待出玉）
+//  B = ループ1回ごとに lB で +pB、途切れたら RUSH(2回目以降) → 期待値 lB*pB/(1-lB) + R2
+//  F = 運命分岐の期待値 = K + R2（K は分岐以降の上乗せ分のみ）
+//  R2 = c*(b*(K+R2) + (1-b)*(big+R2))  →  R2 = c*(b*K + (1-b)*big)/(1-c)
+//  R1 = 初回RUSH = c*(K+R2)
+function theory(p) {
+  const c = p.cont, $p = p.pay;
+  const extraB = p.lB * $p.pB / (1 - p.lB), extraS = p.lS * $p.pS / (1 - p.lS);
+  const K = p.f3 * $p.p3 + p.f6 * ($p.p6 + extraB) + p.f9 * ($p.p9 + extraS);
+  if (c >= 1) return { R1: Infinity, first: Infinity, K };
+  const R2 = c * (p.rBunki * K + (1 - p.rBunki) * $p.big) / (1 - c);
+  const R1 = c * (K + R2);
+  const first = $p.p0 + p.r0Rush * R1 + p.r0Bunki * (K + R2);
+  // 1回のRUSH突入で運命分岐に1回以上成功する確率
+  //  初回RUSH：当たれば分岐。分岐失敗 → RUSH2。RUSH2で当たって分岐へ行く確率 a = c*b/(1-c*(1-b))
+  const win = p.f6 + p.f9, a = c * p.rBunki / (1 - c * (1 - p.rBunki));
+  const winOnce = c * (win + (1 - win) * a * win / (1 - (1 - win) * a));
+  return { R1, R2, K, first, winOnce, extraB, extraS };
+}
+
+// ---------- 状態 ----------
+// phase: 'first'（初当り前） | 'rush' | 'bunki'（運命分岐の判定待ち） | 'beast' | 'sbeast' | 'end'
+let s;
+function newState(mode) {
+  const st = { phase: mode === 'first' ? 'first' : 'rush', firstRush: true, spin: 0, spins: 0, pay: 0,
+               hits: 0, bunki: 0, win: 0, loops: 0, chips: [], last: null };
+  // RUSH突入から始める場合も、突入のきっかけになった初当りの出玉を獲得に含める
+  if (st.phase === 'rush') { st.pay = P().pay.p0; st.chips.push({ t: '初当り', c: 'first', s: fmt(st.pay) }); }
+  return st;
+}
+const chip = (t, c, sub) => s.chips.push({ t, c, s: sub });
+
+// 1ステップ進める。戻り値 { kind, end }
+function step(p) {
+  if (s.phase === 'end') return { end: true };
+  const $p = p.pay;
+  if (s.phase === 'first') {
+    s.pay += $p.p0;
+    const x = Math.random();
+    if (x < p.r0Rush) { s.phase = 'rush'; s.spin = 0; log(`初当り（${fmt($p.p0)}個）→ 復讐RUSH突入！`, 'w'); chip('初当り', 'first', 'RUSH'); return { kind: 'first' }; }
+    if (x < p.r0Rush + p.r0Bunki) { s.phase = 'bunki'; s.firstRush = false; log(`初当り（${fmt($p.p0)}個）→ 7図柄！運命分岐へ直行`, 'g'); chip('初当り', 'first', '運命分岐'); return { kind: 'first' }; }
+    s.phase = 'end'; log(`初当り（${fmt($p.p0)}個）→ RUSHならず。通常時へ`, 'm'); chip('初当り', 'first', '通常'); return { kind: 'first', end: true };
+  }
+  if (s.phase === 'rush') {
+    s.spin++; s.spins++;
+    const where = s.spin > p.st ? `残り保留${s.spin - p.st}個目` : `${s.spin}回転目`;
+    if (Math.random() < p.q) {
+      s.hits++;
+      const toBunki = s.firstRush || Math.random() < p.rBunki;
+      s.spin = 0;
+      if (toBunki) {
+        s.phase = 'bunki';
+        log(`${where}で大当り！ ${s.firstRush ? '初回RUSH → 運命分岐確定' : '超BEAST3000BONUS → 運命分岐へ'}`, 'g');
+        s.firstRush = false;
+        return { kind: 'hitBunki' };
+      }
+      s.pay += $p.big; chip('BIG', '', fmt($p.big));
+      log(`${where}で大当り！ BIG1500BONUS（${fmt($p.big)}個）→ 復讐RUSH再突入`, 'h');
+      return { kind: 'hitBig' };
+    }
+    if (s.spin >= p.n) {
+      s.phase = 'end';
+      log(`${where} ハズレ… ST${p.st}回転${p.hold ? '＋保留' : ''}を消化して復讐RUSH終了（獲得 ${fmt(s.pay)}個）`, 'm');
+      return { kind: 'miss', end: true };
+    }
+    return { kind: 'miss' };
+  }
+  if (s.phase === 'bunki') {
+    s.bunki++;
+    const x = Math.random();
+    if (x < p.f9) {
+      s.win++; s.pay += $p.p9; s.phase = 'sbeast'; chip(fmt($p.p9), 'bunki', '分岐成功');
+      log(`運命分岐 成功！！ ${fmt($p.p9)}個 → 超BEAST ATTACK（${fmt($p.pS)}個×${pct(p.lS, 0)}ループ）`, 'g');
+      return { kind: 'win9' };
+    }
+    if (x < p.f9 + p.f6) {
+      s.win++; s.pay += $p.p6; s.phase = 'beast'; chip(fmt($p.p6), 'bunki', '分岐成功');
+      log(`運命分岐 成功！ ${fmt($p.p6)}個 → BEAST ATTACK（${fmt($p.pB)}個×${pct(p.lB, 0)}ループ）`, 'g');
+      return { kind: 'win6' };
+    }
+    s.pay += $p.p3; s.phase = 'rush'; s.spin = 0; chip(fmt($p.p3), '', '分岐失敗');
+    log(`運命分岐 失敗… ${fmt($p.p3)}個獲得して復讐RUSHへ`, 'h');
+    return { kind: 'lose' };
+  }
+  // ループ
+  const big = s.phase === 'sbeast', rate = big ? p.lS : p.lB, add = big ? $p.pS : $p.pB;
+  const name = big ? '超BEAST ATTACK' : 'BEAST ATTACK';
+  if (Math.random() < rate) {
+    s.loops++; s.pay += add; chip('+' + fmt(add), 'beast', name.replace(' ATTACK', ''));
+    log(`${name} 上乗せ成功！ +${fmt(add)}個`, 'bst');
+    return { kind: 'loop' };
+  }
+  s.phase = 'rush'; s.spin = 0;
+  log(`${name} 終了 → 復讐RUSHへ`, 'm');
+  return { kind: 'loopEnd' };
+}
+
+// ---------- 表示 ----------
+function render(res) {
+  const p = P(), t = theory(p);
+  $('r0Norm').textContent = +(p.r0Norm * 100).toFixed(2);
+  $('f3').textContent = +(p.f3 * 100).toFixed(2);
+  $('dCont').textContent = `→ 継続率 ${pct(p.cont)}（1回のRUSHで当たる確率）`;
+  $('dLoop').textContent = `→ 平均上乗せ回数 BEAST ${(p.lB / (1 - p.lB)).toFixed(2)}回 ／ 超BEAST ${(p.lS / (1 - p.lS)).toFixed(2)}回`;
+  $('warn').textContent = !p.ok ? '振り分けの合計が100%を超えています' : p.q <= 0 ? '大当り確率が不正です' : '';
+  $('setSum').innerHTML = `1/${+num($('odds').value).toFixed(1)}×ST${p.st}${p.hold ? '+保留' + p.hold : ''} → <b>継続率 ${pct(p.cont)}</b> ／ 分岐成功 ${pct(p.f6 + p.f9, 0)} ／ ループ ${pct(p.lB, 0)}・${pct(p.lS, 0)} ／ RUSH突入1回の期待出玉 ${isFinite(t.R1) ? fmt(p.pay.p0 + t.R1) : '∞'}個（初当り込み）`;
+
+  const box = $('stateBox'), used = $('stUsed');
+  let cls = s.phase, name = '', desc = '', lab = '', left = '', w = 0, barCls = 'used';
+  if (s.phase === 'first') {
+    name = '通常時（初当り待ち）';
+    desc = `初当りで ${pct(p.r0Rush, 0)} 復讐RUSH ／ ${pct(p.r0Bunki, 0)} 運命分岐直行 ／ ${pct(p.r0Norm, 0)} 通常時`;
+  } else if (s.phase === 'rush') {
+    const inHold = s.spin >= p.st;
+    name = `🥀 復讐RUSH${s.firstRush ? '（初回）' : ''}`;
+    desc = s.firstRush ? `当たれば運命分岐確定（3000個以上） ／ 1回転 1/${(1 / p.q).toFixed(1)}`
+      : `当たれば ${pct(p.rBunki, 0)} 運命分岐 ／ ${pct(1 - p.rBunki, 0)} BIG1500BONUS ／ 継続率 ${pct(p.cont)}`;
+    lab = inHold ? `残り保留 ${s.spin - p.st}/${p.hold}個` : `ST ${s.spin}/${p.st}回転`;
+    left = `残り ${p.n - s.spin}回転`;
+    w = p.n ? s.spin / p.n * 100 : 0; if (inHold) barCls += ' hold';
+  } else if (s.phase === 'bunki') {
+    name = '⚔ 運命分岐';
+    desc = `3000個保証 ／ ${pct(p.f9, 0)} 9000個＋超BEAST ATTACK ／ ${pct(p.f6, 0)} 6000個＋BEAST ATTACK ／ ${pct(p.f3, 0)} 3000個＋復讐RUSH`;
+    w = 100; barCls += ' gold'; lab = '判定へ'; left = '';
+  } else if (s.phase === 'beast' || s.phase === 'sbeast') {
+    const big = s.phase === 'sbeast';
+    name = big ? '🔥 超BEAST ATTACK' : '🔥 BEAST ATTACK';
+    desc = `${fmt(big ? p.pay.pS : p.pay.pB)}個上乗せ × ${pct(big ? p.lS : p.lB, 0)}ループ ／ 途切れたら復讐RUSHへ`;
+    w = 100; barCls += ' gold'; lab = '上乗せ判定'; left = '';
+  } else {
+    name = 'RUSH終了';
+    desc = `獲得 ${fmt(s.pay)}個 ／ RUSH当選 ${s.hits}回 ／ 運命分岐 ${s.win}/${s.bunki}成功 ／ ループ上乗せ ${s.loops}回 ／ ${s.spins}回転`;
+  }
+  box.className = 'state ' + cls;
+  $('stateName').textContent = name; $('stateDesc').textContent = desc;
+  $('stLab').textContent = lab; $('stLeft').textContent = left;
+  used.style.width = w + '%'; used.className = barCls;
+  $('stBar').style.visibility = (s.phase === 'first' || s.phase === 'end') ? 'hidden' : 'visible';
+
+  const r = $('result');
+  const R = {
+    first: ['初当り！', 'hit'], hitBunki: ['大当り！ 運命分岐へ', 'big'], hitBig: ['BIG1500BONUS！', 'hit'],
+    win9: ['運命分岐 成功！！ 9000', 'big'], win6: ['運命分岐 成功！ 6000', 'big'], lose: ['分岐失敗（3000個）', 'hit'],
+    loop: ['上乗せ成功！', 'beast'], loopEnd: ['ループ終了', 'miss'], miss: ['ハズレ', 'miss'],
+  };
+  if (res && R[res.kind]) {
+    let [txt, c] = R[res.kind];
+    if (res.kind === 'win9') txt = `運命分岐 成功！！ ${fmt(p.pay.p9)}`;
+    if (res.kind === 'win6') txt = `運命分岐 成功！ ${fmt(p.pay.p6)}`;
+    if (res.end && res.kind === 'miss') txt = 'RUSH終了';
+    r.textContent = txt; r.className = 'result ' + c;
+  } else if (!res) { r.innerHTML = '&nbsp;'; r.className = 'result'; }
+
+  $('cHits').textContent = s.hits; $('cBunki').textContent = s.bunki; $('cWin').textContent = s.win;
+  $('cLoop').textContent = s.loops; $('cSpins').textContent = s.spins; $('cPay').textContent = fmt(s.pay);
+  $('chips').innerHTML = s.chips.map(c => `<div class="chip ${c.c}"><b>${c.t}</b>${c.s}</div>`).join('');
+  $('chips').scrollLeft = 1e9;
+  const labels = { first: '初当りを引く（Space）', rush: '1回転（Space）', bunki: '運命分岐！（Space）', beast: '上乗せ判定（Space）', sbeast: '上乗せ判定（Space）', end: '1回転（Space）' };
+  $('btnDraw').textContent = labels[s.phase];
+  ['btnDraw', 'btnToHit', 'btnToEnd'].forEach(id => $(id).disabled = s.phase === 'end');
+}
+
+function log(text, cls) {
+  const d = document.createElement('div');
+  d.textContent = (s.phase === 'first' ? '' : `[${s.spins}] `) + text; if (cls) d.className = cls;
+  const L = $('log'); L.appendChild(d);
+  while (L.childNodes.length > 600) L.removeChild(L.firstChild);
+  L.scrollTop = L.scrollHeight;
+}
+
+function reset() {
+  stopAuto();
+  s = newState($('startMode').value);
+  $('log').innerHTML = '';
+  if (s.phase === 'rush') log(`初当り（${fmt(s.pay)}個）→ 復讐RUSH突入（初回）`, 'w');
+  render();
+}
+const okP = p => p.ok && p.q > 0;
+function drawOnce() { const p = P(); if (!okP(p)) return; render(step(p)); }
+// 次のイベント（ハズレ以外）まで
+function runUntil(untilEvent) {
+  const p = P(); if (!okP(p)) return;
+  let res = {};
+  for (let i = 0; i < 1e6 && s.phase !== 'end'; i++) { res = step(p); if (untilEvent && res.kind !== 'miss') break; }
+  render(res);
+}
+
+let autoTimer = null;
+function stopAuto() { clearInterval(autoTimer); autoTimer = null; $('btnAuto').classList.remove('on'); $('btnAuto').textContent = '▶ オート（A）'; }
+function toggleAuto() {
+  if (autoTimer) return stopAuto();
+  $('btnAuto').classList.add('on'); $('btnAuto').textContent = '■ 停止（A）';
+  autoTimer = setInterval(() => {
+    if (s.phase === 'end') {
+      if (!$('autoNext').checked) return stopAuto();
+      s = newState($('startMode').value); log('── 最初から ──', 'm');
+    }
+    const p = P(); if (!okP(p)) return stopAuto();
+    const res = step(p); render(res);
+    if ($('autoStopHit').checked && res.kind !== 'miss' && res.kind !== 'first' && !res.end) stopAuto();
+  }, num($('autoSpeed').value));
+}
+$('autoSpeed').onchange = () => { if (autoTimer) { stopAuto(); toggleAuto(); } };
+
+$('btnDraw').onclick = drawOnce;
+$('btnToHit').onclick = () => runUntil(true);
+$('btnToEnd').onclick = () => runUntil(false);
+$('btnReset').onclick = reset;
+$('btnAuto').onclick = toggleAuto;
+$('startMode').onchange = reset;
+document.addEventListener('keydown', e => {
+  const tag = e.target.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT') return;
+  if (e.code === 'KeyA') { e.preventDefault(); toggleAuto(); return; }
+  if (tag === 'BUTTON' || tag === 'SUMMARY') return;
+  if (e.code === 'Space') { e.preventDefault(); if (s.phase === 'end') reset(); else drawOnce(); }
+  else if (e.code === 'Enter') { e.preventDefault(); if (s.phase !== 'end') runUntil(true); }
+});
+document.querySelectorAll('input[type=number]').forEach(i => i.addEventListener('input', () => render()));
+$('payMode').onchange = () => render();
+
+// 設定パネルの開閉状態を記憶（初回は閉じた状態）
+{
+  const box = $('settingsBox'), KEY = 'majoyaju.settingsOpen';
+  try { box.open = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  const sync = () => { $('setTog').textContent = box.open ? '閉じる' : '開く'; };
+  box.addEventListener('toggle', () => { sync(); try { localStorage.setItem(KEY, box.open ? '1' : '0'); } catch (e) {} });
+  sync();
+}
+
+// ---------- 大量試行 ----------
+// 1回分を高速に回す（表示なし）。戻り値 [出玉, RUSH当選回数, 分岐成功回数, RUSH突入したか]
+function runOne(p, mode) {
+  const $p = p.pay;
+  let pay = $p.p0, hits = 0, wins = 0, phase = 'rush', first = true, entered = true;
+  if (mode === 'first') {
+    const x = Math.random();
+    if (x < p.r0Rush) phase = 'rush';
+    else if (x < p.r0Rush + p.r0Bunki) { phase = 'bunki'; first = false; }
+    else return [pay, 0, 0, false];
+  }
+  // RUSH中の1回分の当否は「n回転以内に当たるか」= cont で一括判定（回転数は統計に使わない）
+  for (let guard = 0; guard < 1e6; guard++) {
+    if (phase === 'rush') {
+      if (Math.random() >= p.cont) break;
+      hits++;
+      if (first || Math.random() < p.rBunki) phase = 'bunki';
+      else pay += $p.big;
+      first = false;
+    } else if (phase === 'bunki') {
+      const x = Math.random();
+      if (x < p.f9) { wins++; pay += $p.p9; while (Math.random() < p.lS) pay += $p.pS; }
+      else if (x < p.f9 + p.f6) { wins++; pay += $p.p6; while (Math.random() < p.lB) pay += $p.pB; }
+      else pay += $p.p3;
+      phase = 'rush';
+    }
+  }
+  return [pay, hits, wins, entered];
+}
+const quant = (a, q) => a[Math.min(a.length - 1, Math.floor(a.length * q))];
+
+$('btnRun').onclick = () => {
+  const p = P(), N = cnt($('nTrials').value, 5e6), mode = $('bulkMode').value;
+  if (!N || !okP(p)) return;
+  if (p.cont > 0.995) { $('runInfo').textContent = '継続率が高すぎてRUSHがほぼ終わりません'; return; }
+  $('runInfo').textContent = '計算中…';
+  setTimeout(() => {
+    const t0 = performance.now(), t = theory(p);
+    const pays = new Float64Array(N), hitsA = new Int32Array(N);
+    let sumP = 0, sumH = 0, win1 = 0, entered = 0, sumW = 0, maxP = 0;
+    for (let i = 0; i < N; i++) {
+      const [pay, h, w, e] = runOne(p, mode);
+      pays[i] = pay; hitsA[i] = h; sumP += pay; sumH += h; sumW += w;
+      if (w > 0) win1++; if (e) entered++; if (pay > maxP) maxP = pay;
+    }
+    const ps = Array.from(pays).sort((a, b) => a - b);
+    const ge = v => { let c = 0; for (let i = 0; i < N; i++) if (pays[i] >= v) c++; return c / N; };
+    const unit = mode === 'first' ? '初当り' : 'RUSH突入';
+    const thPay = mode === 'first' ? t.first : p.pay.p0 + t.R1;
+    const stat = (k, v, tt) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="t">${tt || ''}</div></div>`;
+    $('stats').innerHTML =
+      stat(`平均獲得出玉（${unit}1回・初当り込み）`, fmt(sumP / N) + '個', `理論値 ${fmt(thPay)}個`) +
+      stat('出玉の中央値', fmt(quant(ps, 0.5)) + '個', `上位10%：${fmt(quant(ps, 0.9))}個以上`) +
+      stat('運命分岐に1回以上成功', pct(win1 / N), mode === 'rush' ? `理論値 ${pct(t.winOnce)}` : '') +
+      stat('RUSH中の平均当選回数', (sumH / N).toFixed(2) + '回', `分岐成功 平均 ${(sumW / N).toFixed(2)}回`) +
+      stat(mode === 'first' ? 'RUSH突入率' : 'RUSHスルー（当たりなし）', mode === 'first' ? pct(entered / N) : pct(1 - p.cont),
+           mode === 'first' ? `設定値 ${pct(p.r0Rush + p.r0Bunki)}` : '初回RUSHで当たらない確率') +
+      stat('10,000個以上', pct(ge(10000))) +
+      stat('30,000個以上', pct(ge(30000), 2)) +
+      stat('最高出玉', fmt(maxP) + '個');
+    const pb = [[0, 2999], [3000, 5999], [6000, 9999], [10000, 19999], [20000, 29999], [30000, 49999], [50000, Infinity]];
+    const lab = ([a, b]) => b === Infinity ? `${a / 10000}万個以上` : a === 0 ? '3千個未満' : a < 10000 ? `${a / 1000}千〜${(b + 1) / 1000}千個` : `${a / 10000}〜${(b + 1) / 10000}万個`;
+    drawHist('histPay', '獲得出玉の分布', pb.map(lab), pb.map(([a, b]) => { let c = 0; for (let i = 0; i < N; i++) if (pays[i] >= a && pays[i] <= b) c++; return c; }), N);
+    const hb = [[0, 0], [1, 1], [2, 2], [3, 4], [5, 9], [10, Infinity]];
+    drawHist('histHits', 'RUSH中の当選回数の分布', hb.map(([a, b]) => a === b ? `${a}回` : b === Infinity ? `${a}回以上` : `${a}〜${b}回`),
+      hb.map(([a, b]) => { let c = 0; for (let i = 0; i < N; i++) if (hitsA[i] >= a && hitsA[i] <= b) c++; return c; }), N);
+    $('runInfo').textContent = `${fmt(N)}回を試行（${((performance.now() - t0) / 1000).toFixed(2)}秒）`;
+  }, 20);
+};
+function drawHist(id, cap, labels, counts, N) {
+  const mx = Math.max(...counts, 1);
+  $(id).innerHTML = `<div class="cap">${cap}</div>` + labels.map((l, i) =>
+    `<div class="bar"><div class="lbl">${l}</div><div><div class="fill" style="width:${counts[i] / mx * 100}%"></div></div><div>${pct(counts[i] / N)}</div></div>`).join('');
+}
+
+reset();
+</script>
+</body>
+</html>
