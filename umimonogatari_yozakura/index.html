@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>沖海5 夜桜超旋風 超旋風RUSHシミュレーター</title>
+<style>
+  :root {
+    --bg: #0d0f1a; --panel: #161a2b; --line: #2a3050; --text: #eceaf4; --muted: #8f93ad;
+    --sakura: #ff8fbf; --sakura-d: #e0559a; --hibiscus: #ff5a5a; --gold: #ffd25a; --ok: #6be3a4; --ng: #8f93ad; --sea: #4fb3ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
+  a.back { color: var(--muted); font-size: 13px; text-decoration: none; }
+  a.back:hover { color: var(--text); }
+  h1 { font-size: 22px; margin: 6px 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; line-height: 1.6; }
+  .grid { display: grid; gap: 16px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  h2 { font-size: 15px; margin: 0 0 12px; color: var(--muted); font-weight: 600; }
+  h3 { font-size: 13px; margin: 16px 0 6px; font-weight: 700; }
+  input[type=number] { width: 100%; background: #0a0c15; color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 8px; font-size: 14px; text-align: right; }
+  select { background: #0a0c15; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 14px; }
+  button { background: #242a42; color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+    padding: 9px 14px; font-size: 14px; cursor: pointer; }
+  button:hover { background: #2d3452; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--sakura-d); border-color: var(--sakura-d); color: #fff; font-weight: 700; }
+  button.primary:hover { filter: brightness(1.1); }
+  button.auto.on { background: var(--ok); border-color: var(--ok); color: #0d0f1a; font-weight: 700; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  /* 設定：普段は1行の要約、開くと3列 */
+  details.settings { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  details.settings > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px;
+    flex-wrap: wrap; padding: 12px 16px; border-radius: 10px; }
+  details.settings > summary::-webkit-details-marker { display: none; }
+  details.settings > summary:hover { background: #1b2036; }
+  details.settings > summary .ttl { font-size: 15px; font-weight: 600; color: var(--muted); }
+  details.settings > summary .ttl::before { content: '▸'; display: inline-block; margin-right: 6px; transition: transform .15s; }
+  details.settings[open] > summary .ttl::before { transform: rotate(90deg); }
+  details.settings > summary .sum { font-size: 13px; font-variant-numeric: tabular-nums; }
+  details.settings > summary .sum b { color: var(--sakura); }
+  details.settings > summary .tog { margin-left: auto; font-size: 12px; color: var(--muted); border: 1px solid var(--line);
+    border-radius: 6px; padding: 3px 10px; }
+  details.settings[open] > summary { border-bottom: 1px solid var(--line); border-radius: 10px 10px 0 0; }
+  .settings-body { padding: 0 16px 16px; }
+  .settings-cols { display: grid; gap: 0 24px; grid-template-columns: 1fr 1fr 1fr; }
+  @media (max-width: 800px) { .settings-cols { grid-template-columns: 1fr; } }
+  .params { display: grid; grid-template-columns: 1fr 90px; gap: 8px 12px; align-items: center; font-size: 14px; margin-top: 16px; align-self: start; }
+  .params .derived { grid-column: 1 / -1; font-size: 12px; color: var(--muted); margin-top: -4px; }
+  .params .unitin { display: flex; align-items: center; gap: 4px; }
+  .params .unitin span { color: var(--muted); font-size: 13px; }
+  table.dist { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.dist th { color: var(--muted); font-weight: 500; text-align: left; padding: 2px 4px; }
+  table.dist td { padding: 3px 4px; }
+  table.dist td.n { width: 80px; }
+  table.dist td.rest { text-align: right; padding-right: 10px; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .warn { color: var(--hibiscus); font-size: 12px; min-height: 16px; }
+  .notes { font-size: 12.5px; color: var(--muted); line-height: 1.7; margin-top: 10px; }
+  .notes b { color: var(--text); }
+
+  /* 1回転ずつ */
+  .state { text-align: center; padding: 18px 8px; border-radius: 10px; margin-bottom: 12px; border: 2px solid var(--line); transition: all .15s; }
+  .state .name { font-size: 22px; font-weight: 800; }
+  .state .desc { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .state.start .name { color: var(--sea); } .state.start { border-color: var(--sea); }
+  .state.jitan { border-color: var(--sakura); background: rgba(255,143,191,.07); } .state.jitan .name { color: var(--sakura); }
+  .state.final { border-color: var(--hibiscus); background: rgba(255,90,90,.08); } .state.final .name { color: var(--hibiscus); }
+  .state.big { border-color: var(--gold); background: rgba(255,210,90,.08); } .state.big .name { color: var(--gold); }
+  .state.end { border-color: var(--ng); background: rgba(143,147,173,.08); } .state.end .name { color: var(--ng); }
+  .pips { display: flex; justify-content: center; gap: 6px; margin: 0 0 10px; }
+  .pip { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: #0a0c15;
+    display: grid; place-items: center; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .pip.hold { border-style: dashed; }
+  .pip.used { background: #2a3050; color: #5a6080; }
+  .pip.now { border-color: var(--sakura); color: var(--text); box-shadow: 0 0 0 2px rgba(255,143,191,.35); }
+  .pip.hold.now { border-color: var(--hibiscus); box-shadow: 0 0 0 2px rgba(255,90,90,.35); }
+  .pip.hit { background: var(--sakura-d); border-color: var(--sakura-d); color: #fff; }
+  .pip.sep { width: 8px; border: none; background: none; }
+  .result { font-size: 24px; font-weight: 800; text-align: center; min-height: 34px; margin: 4px 0 10px; }
+  .result.hit { color: var(--sakura); } .result.big { color: var(--gold); } .result.miss { color: var(--ng); }
+  .counter { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+  .counter b { color: var(--text); font-size: 18px; font-variant-numeric: tabular-nums; }
+  .log { height: 220px; overflow-y: auto; font-size: 13px; font-family: ui-monospace, Consolas, monospace;
+    background: #0a0c15; border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-top: 12px; }
+  .log div { padding: 1px 0; }
+  .log .h { color: var(--sakura); } .log .b { color: var(--gold); font-weight: 700; } .log .m { color: var(--ng); } .log .e { color: var(--sea); font-weight: 700; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-top: 10px; min-height: 44px; }
+  .chip { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 8px; padding: 4px 9px; font-size: 12px; text-align: center; background: #0a0c15; font-variant-numeric: tabular-nums; }
+  .chip b { display: block; font-size: 14px; color: var(--sakura); }
+  .chip.big b { color: var(--gold); } .chip.first b { color: var(--sea); }
+
+  /* 大量試行 */
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-top: 12px; }
+  .stat { background: #0a0c15; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  .stat .k { font-size: 12px; color: var(--muted); }
+  .stat .v { font-size: 20px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .stat .t { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .hists { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 14px; }
+  @media (max-width: 800px) { .hists { grid-template-columns: 1fr; } }
+  .hist { font-size: 12px; font-variant-numeric: tabular-nums; }
+  .hist .cap { color: var(--muted); margin-bottom: 6px; }
+  .bar { display: grid; grid-template-columns: 96px 1fr 64px; gap: 8px; align-items: center; margin: 3px 0; }
+  .bar .fill { height: 13px; background: var(--sakura-d); border-radius: 3px; min-width: 1px; }
+  .bar .lbl { color: var(--muted); text-align: right; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="../">← シミュレーター集</a>
+  <h1>🌸 沖海5 夜桜超旋風 超旋風RUSHシミュレーター</h1>
+  <div class="sub">Pスーパー海物語 IN 沖縄5 夜桜超旋風（1/319.68・1種2種混合）の大当り後を再現します。全大当り後に超旋風RUSH（時短6回転＋残り保留2個）へ突入し、右打ち中は1回転ごとに1/3.99で大当り（小当り経由のV入賞を含む合算）。8回転で当たらなければRUSH終了です。</div>
+
+  <div class="grid">
+    <details class="settings" id="settingsBox">
+      <summary>
+        <span class="ttl">設定</span>
+        <span class="sum" id="setSum"></span>
+        <span class="tog" id="setTog">開く</span>
+      </summary>
+      <div class="settings-body">
+        <div class="settings-cols">
+          <div class="params">
+            <label for="odds">右打ち中の大当り確率</label><div class="unitin"><span>1/</span><input id="odds" type="number" min="1" step="0.01" value="3.99"></div>
+            <label for="jitan">時短回数</label><input id="jitan" type="number" min="0" step="1" value="6">
+            <label for="hold">残り保留（個）</label><input id="hold" type="number" min="0" max="4" step="1" value="2">
+            <div class="derived" id="dCont"></div>
+          </div>
+          <div>
+            <h3 style="color:var(--sea)">ヘソ（初当り）の振り分け</h3>
+            <table class="dist"><thead><tr><th>内容</th><th>割合 %</th><th>出玉</th></tr></thead>
+              <tbody>
+                <tr><td>7R（奇数図柄）</td><td class="n"><input id="h7" type="number" min="0" max="100" step="0.1" value="58"></td><td class="n"><input id="pay7" type="number" min="0" step="10" value="700"></td></tr>
+                <tr><td>3R（偶数図柄）</td><td class="n rest" id="h3">42</td><td class="n"><input id="pay3a" type="number" min="0" step="10" value="300"></td></tr>
+              </tbody></table>
+          </div>
+          <div>
+            <h3 style="color:var(--sakura)">電チュー（RUSH中）の振り分け</h3>
+            <table class="dist"><thead><tr><th>内容</th><th>割合 %</th><th>出玉</th></tr></thead>
+              <tbody>
+                <tr><td>10R</td><td class="n"><input id="d10" type="number" min="0" max="100" step="0.1" value="20"></td><td class="n"><input id="pay10" type="number" min="0" step="10" value="1000"></td></tr>
+                <tr><td>3R</td><td class="n rest" id="d3">80</td><td class="n"><input id="pay3b" type="number" min="0" step="10" value="300"></td></tr>
+              </tbody></table>
+            <div class="row" style="margin-top:10px;font-size:13px;color:var(--muted)">
+              出玉の数え方
+              <select id="payMode">
+                <option value="out" selected>払い出し（10個×10C）</option>
+                <option value="net">差玉（入賞1個分を引く）</option>
+                <option value="custom">手入力</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="warn" id="warn"></div>
+        <div class="notes">
+          <b>流れ</b>：初当り（ヘソ）→ 3R/7R → 超旋風RUSH（時短<span id="fJ">6</span>回転＝夜桜ゾーン／桜ビスカスゾーン → 残り保留<span id="fH">2</span>個＝ファイナルチャンス）→ 当たれば電チュー振り分けで3R/10R → 再びRUSH。<br>
+          <b>数値の出典</b>：通常時1/319.68・右打ち中1/3.99・RUSH突入率100%・継続率約90%・時短6回＋残保留2個はDMMぱちタウン機種ページ。ヘソ7R 58%/3R 42%、電チュー10R 20%/3R 80%は解析サイト（ななプレス・パチンコ機種図鑑）の値です。<br>
+          ※ぱちタウン記載の「初当り1回あたりの期待出玉 4,023玉」は差玉（入賞分を差し引いた値）に近い数字です。「差玉」を選ぶと理論値がほぼ一致します。<br>
+          ※ダイナミックRUSH（保留内10R×2）などの演出の出現率は公開されていないため、演出は再現していません。1/3.99は大当り・小当り（V入賞）の合算として扱っています。
+        </div>
+      </div>
+    </details>
+
+    <section>
+      <h2>1回転ずつ回す</h2>
+      <div id="stateBox" class="state start">
+        <div class="name" id="stateName">通常時</div>
+        <div class="desc" id="stateDesc"></div>
+      </div>
+      <div class="pips" id="pips"></div>
+      <div class="result" id="result">&nbsp;</div>
+      <div class="counter">
+        <div>連チャン <b id="cChain">0</b></div>
+        <div>RUSH回転 <b id="cSpins">0</b></div>
+        <div>10R <b id="c10">0</b></div>
+        <div>獲得 <b id="cPay">0</b> 発</div>
+        <div>今日の最高 <b id="cBest">0</b> 連</div>
+      </div>
+      <div class="row">
+        <button class="primary" id="btnDraw">初当りを引く（Space）</button>
+        <button id="btnToHit">当たり／終了まで（Enter）</button>
+        <button id="btnToEnd">RUSH終了まで</button>
+        <button id="btnReset">次の初当りへ</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="btnAuto" class="auto">▶ オート（A）</button>
+        <label style="font-size:13px;color:var(--muted)">速さ
+          <select id="autoSpeed">
+            <option value="500">ゆっくり</option>
+            <option value="180" selected>ふつう</option>
+            <option value="60">速い</option>
+            <option value="10">最速</option>
+          </select></label>
+        <label style="font-size:13px;color:var(--muted)"><input type="checkbox" id="autoStopHit"> 当たりで止める</label>
+        <label style="font-size:13px;color:var(--muted)"><input type="checkbox" id="autoNext"> 終了後も次の初当りへ続ける</label>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="log" id="log"></div>
+    </section>
+
+    <section>
+      <h2>大量試行シミュレーション（初当り1回ごとの結果）</h2>
+      <div class="row">
+        <label>初当り回数 <input id="nTrials" type="number" min="1" step="1" value="100000" style="width:120px"></label>
+        <button class="primary" id="btnRun">実行</button>
+        <span id="runInfo" style="color:var(--muted);font-size:13px"></span>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="hists">
+        <div class="hist" id="histChain"></div>
+        <div class="hist" id="histPay"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const num = v => { v = parseFloat(v); return isNaN(v) ? 0 : v; };
+const clamp = v => Math.min(100, Math.max(0, num(v)));
+const cnt = (v, max = Infinity) => Math.min(max, Math.max(0, Math.floor(num(v))));
+const pct = (x, d = 1) => (x * 100).toFixed(d) + '%';
+const fmt = x => Math.round(x).toLocaleString();
+
+// ---------- 設定 ----------
+const PAY = { out: { p3: 300, p7: 700, p10: 1000 }, net: { p3: 270, p7: 630, p10: 900 } };
+function P() {
+  const o = num($('odds').value);
+  const p = {
+    q: o >= 1 ? 1 / o : 0,
+    jitan: cnt($('jitan').value), hold: cnt($('hold').value, 4),
+    h7: clamp($('h7').value) / 100, d10: clamp($('d10').value) / 100,
+    pay: { h7: num($('pay7').value), h3: num($('pay3a').value), d10: num($('pay10').value), d3: num($('pay3b').value) },
+  };
+  p.n = p.jitan + p.hold;
+  p.cont = 1 - Math.pow(1 - p.q, p.n);
+  p.contJ = 1 - Math.pow(1 - p.q, p.jitan);
+  p.eFirst = p.h7 * p.pay.h7 + (1 - p.h7) * p.pay.h3;
+  p.eDen = p.d10 * p.pay.d10 + (1 - p.d10) * p.pay.d3;
+  return p;
+}
+// 理論値：連チャン数（初当り含む）は幾何分布 → 平均 1/(1-c)
+function theory(p) {
+  const c = p.cont;
+  if (c >= 1) return { chain: Infinity, pay: Infinity, spins: Infinity };
+  const extra = c / (1 - c);
+  // 1回のRUSHで消化する平均回転数：当たれば当たった回転まで、外れれば n 回転
+  let eSpins = 0, s = 1;
+  for (let k = 1; k <= p.n; k++) { eSpins += s; s *= (1 - p.q); }
+  return { chain: 1 + extra, pay: p.eFirst + extra * p.eDen, spins: eSpins / (1 - c) };
+}
+
+// ---------- 状態 ----------
+// phase: 'start'（初当り前） | 'rush'（RUSH中） | 'end'
+// spin: RUSH内で消化した回転数（1..jitan が時短、jitan+1..n が残り保留）
+let s, best = 0;
+function newState() { return { phase: 'start', chain: 0, spins: 0, spin: 0, pay: 0, big: 0, hits: [], last: null }; }
+
+function hitFrom(table, p) {
+  if (table === 'heso') return Math.random() < p.h7 ? { r: 7, pay: p.pay.h7 } : { r: 3, pay: p.pay.h3 };
+  return Math.random() < p.d10 ? { r: 10, pay: p.pay.d10 } : { r: 3, pay: p.pay.d3 };
+}
+
+// 1回転進める。戻り値 { hit, end }
+function step(p) {
+  if (s.phase === 'end') return { end: true };
+  if (s.phase === 'start') {
+    const h = hitFrom('heso', p);
+    s.phase = 'rush'; s.chain = 1; s.spin = 0; s.pay += h.pay; s.hits.push(h); s.last = h;
+    log(`初当り！ ${h.r}R（${fmt(h.pay)}発）→ 超旋風RUSH突入`, 'e');
+    return { hit: true, first: true };
+  }
+  s.spin++; s.spins++;
+  const inHold = s.spin > p.jitan;
+  const where = inHold ? `残り保留${s.spin - p.jitan}個目` : `時短${s.spin}回転目`;
+  if (Math.random() < p.q) {
+    const h = hitFrom('den', p);
+    s.chain++; s.pay += h.pay; s.hits.push(h); s.last = h; if (h.r === 10) s.big++;
+    log(`${where}で大当り！ ${h.r}R（${fmt(h.pay)}発） ${s.chain}連目`, h.r === 10 ? 'b' : 'h');
+    s.spin = 0;
+    return { hit: true };
+  }
+  s.last = null;
+  if (s.spin >= p.n) {
+    s.phase = 'end';
+    best = Math.max(best, s.chain);
+    log(`${where}もハズレ… RUSH終了（${s.chain}連・${fmt(s.pay)}発）`, 'm');
+    return { end: true };
+  }
+  log(`${where} ハズレ`, 'm');
+  return {};
+}
+
+// ---------- 表示 ----------
+function render(res) {
+  const p = P(), t = theory(p);
+  // 設定まわり
+  $('h3').textContent = +(100 - p.h7 * 100).toFixed(2);
+  $('d3').textContent = +(100 - p.d10 * 100).toFixed(2);
+  $('dCont').textContent = `→ 継続率 ${pct(p.cont)}（時短中 ${pct(p.contJ)} ＋ 残り保留 ${pct(p.cont - p.contJ)}）`;
+  $('fJ').textContent = p.jitan; $('fH').textContent = p.hold;
+  $('warn').textContent = p.q <= 0 ? '大当り確率が不正です（1以上を入れてください）' : '';
+  $('setSum').innerHTML = `1/${+num($('odds').value).toFixed(2)} × (時短${p.jitan}＋保留${p.hold}) → <b>継続率 ${pct(p.cont)}</b> ／ 電チュー10R ${+(p.d10 * 100).toFixed(1)}% ／ 平均 ${isFinite(t.chain) ? t.chain.toFixed(2) : '∞'}連・${isFinite(t.pay) ? fmt(t.pay) : '∞'}発`;
+
+  // 状態
+  const box = $('stateBox');
+  if (s.phase === 'start') {
+    box.className = 'state start';
+    $('stateName').textContent = '通常時';
+    $('stateDesc').textContent = `初当りで ${pct(p.h7, 0)} 7R ／ ${pct(1 - p.h7, 0)} 3R。どちらも超旋風RUSHへ`;
+  } else if (s.phase === 'end') {
+    box.className = 'state end';
+    $('stateName').textContent = 'RUSH終了';
+    $('stateDesc').textContent = `${s.chain}連 ／ 10R ${s.big}回 ／ 獲得 ${fmt(s.pay)}発 ／ RUSH ${s.spins}回転`;
+  } else if (s.spin >= p.jitan) {
+    box.className = 'state final';
+    $('stateName').textContent = '🌺 ファイナルチャンス';
+    $('stateDesc').textContent = `時短終了。残り保留 ${p.n - s.spin}個で桜ビスカスが光れば継続（1回転 1/${(1 / p.q).toFixed(2)}）`;
+  } else {
+    const big = s.last && s.last.r === 10 && res && res.hit;
+    box.className = 'state ' + (big ? 'big' : 'jitan');
+    $('stateName').textContent = `🌸 超旋風RUSH ${s.chain}連目`;
+    $('stateDesc').textContent = `時短${p.jitan}回転＋残り保留${p.hold}個 ／ 継続率 ${pct(p.cont)}（1回転 1/${(1 / p.q).toFixed(2)}）`;
+  }
+  // 回転ピップ
+  let html = '';
+  if (s.phase !== 'start') {
+    const used = s.phase === 'end' ? p.n : s.spin;
+    for (let k = 1; k <= p.n; k++) {
+      if (k === p.jitan + 1 && p.hold > 0 && p.jitan > 0) html += '<div class="pip sep"></div>';
+      const cls = ['pip'];
+      if (k > p.jitan) cls.push('hold');
+      if (k <= used) cls.push('used');
+      if (s.phase === 'rush' && k === s.spin + 1) cls.push('now');
+      html += `<div class="${cls.join(' ')}">${k > p.jitan ? '保' + (k - p.jitan) : k}</div>`;
+    }
+  }
+  $('pips').innerHTML = html;
+  // 結果表示
+  const r = $('result');
+  if (res && res.hit) {
+    const h = s.last;
+    r.textContent = res.first ? `初当り ${h.r}R！` : (h.r === 10 ? `10R 大当り！！` : `${h.r}R 大当り！`);
+    r.className = 'result ' + (h.r === 10 ? 'big' : 'hit');
+  } else if (res && res.end) { r.textContent = 'RUSH終了'; r.className = 'result miss'; }
+  else if (res) { r.textContent = 'ハズレ'; r.className = 'result miss'; }
+  else if (!s.hits.length) { r.innerHTML = '&nbsp;'; r.className = 'result'; }
+  // カウンタ
+  $('cChain').textContent = s.chain; $('cSpins').textContent = s.spins; $('c10').textContent = s.big;
+  $('cPay').textContent = fmt(s.pay); $('cBest').textContent = best;
+  $('chips').innerHTML = s.hits.map((h, i) =>
+    `<div class="chip ${i === 0 ? 'first' : h.r === 10 ? 'big' : ''}"><b>${h.r}R</b>${i + 1}連</div>`).join('');
+  $('chips').scrollLeft = 1e9;
+  $('btnDraw').textContent = s.phase === 'start' ? '初当りを引く（Space）' : '1回転（Space）';
+  ['btnDraw', 'btnToHit', 'btnToEnd'].forEach(id => $(id).disabled = s.phase === 'end');
+}
+
+function log(text, cls) {
+  const d = document.createElement('div');
+  d.textContent = text; if (cls) d.className = cls;
+  const L = $('log'); L.appendChild(d);
+  while (L.childNodes.length > 500) L.removeChild(L.firstChild);
+  L.scrollTop = L.scrollHeight;
+}
+
+function reset() {
+  stopAuto();
+  s = newState();
+  $('log').innerHTML = '';
+  render();
+}
+function drawOnce() { const p = P(); if (p.q <= 0) return; render(step(p)); }
+function runUntil(stopHit) {
+  const p = P(); if (p.q <= 0) return;
+  let res = {};
+  for (let i = 0; i < 1e6 && s.phase !== 'end'; i++) { res = step(p); if (stopHit && res.hit) break; }
+  render(res);
+}
+
+// オート
+let autoTimer = null;
+function stopAuto() { clearInterval(autoTimer); autoTimer = null; $('btnAuto').classList.remove('on'); $('btnAuto').textContent = '▶ オート（A）'; }
+function toggleAuto() {
+  if (autoTimer) return stopAuto();
+  $('btnAuto').classList.add('on'); $('btnAuto').textContent = '■ 停止（A）';
+  const tick = () => {
+    if (s.phase === 'end') {
+      if ($('autoNext').checked) { s = newState(); log('── 次の初当り ──', 'm'); }
+      else return stopAuto();
+    }
+    const p = P(); if (p.q <= 0) return stopAuto();
+    const res = step(p); render(res);
+    if (res.hit && !res.first && $('autoStopHit').checked) stopAuto();
+  };
+  autoTimer = setInterval(tick, num($('autoSpeed').value));
+}
+$('autoSpeed').onchange = () => { if (autoTimer) { stopAuto(); toggleAuto(); } };
+
+$('btnDraw').onclick = drawOnce;
+$('btnToHit').onclick = () => runUntil(true);
+$('btnToEnd').onclick = () => runUntil(false);
+$('btnReset').onclick = reset;
+$('btnAuto').onclick = toggleAuto;
+document.addEventListener('keydown', e => {
+  const tag = e.target.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT') return;
+  if (e.code === 'KeyA') { e.preventDefault(); toggleAuto(); return; }
+  if (tag === 'BUTTON' || tag === 'SUMMARY') return;
+  if (e.code === 'Space') { e.preventDefault(); if (s.phase === 'end') reset(); else drawOnce(); }
+  else if (e.code === 'Enter') { e.preventDefault(); if (s.phase !== 'end') runUntil(true); }
+});
+
+// 出玉の数え方
+$('payMode').onchange = () => {
+  const m = PAY[$('payMode').value]; if (!m) return;
+  $('pay3a').value = m.p3; $('pay3b').value = m.p3; $('pay7').value = m.p7; $('pay10').value = m.p10;
+  render();
+};
+['pay3a', 'pay3b', 'pay7', 'pay10'].forEach(id => $(id).addEventListener('input', () => { $('payMode').value = 'custom'; }));
+document.querySelectorAll('input[type=number]').forEach(i => i.addEventListener('input', () => render()));
+
+// 設定パネルの開閉状態を記憶（初回は閉じた状態）
+{
+  const box = $('settingsBox'), KEY = 'yozakura.settingsOpen';
+  try { box.open = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  const sync = () => { $('setTog').textContent = box.open ? '閉じる' : '開く'; };
+  box.addEventListener('toggle', () => { sync(); try { localStorage.setItem(KEY, box.open ? '1' : '0'); } catch (e) {} });
+  sync();
+}
+
+// ---------- 大量試行 ----------
+function simulate(p, N) {
+  const chains = new Array(N), pays = new Array(N);
+  let sumC = 0, sumP = 0, sumS = 0, sum10 = 0, maxC = 0;
+  for (let i = 0; i < N; i++) {
+    let pay = Math.random() < p.h7 ? p.pay.h7 : p.pay.h3, chain = 1, spins = 0;
+    for (;;) {
+      let hit = false;
+      for (let k = 0; k < p.n; k++) { spins++; if (Math.random() < p.q) { hit = true; break; } }
+      if (!hit) break;
+      chain++;
+      if (Math.random() < p.d10) { pay += p.pay.d10; sum10++; } else pay += p.pay.d3;
+      if (chain > 1e5) break;
+    }
+    chains[i] = chain; pays[i] = pay;
+    sumC += chain; sumP += pay; sumS += spins; if (chain > maxC) maxC = chain;
+  }
+  return { chains, pays, avgC: sumC / N, avgP: sumP / N, avgS: sumS / N, avg10: sum10 / N, maxC };
+}
+const quant = (a, q) => a[Math.min(a.length - 1, Math.floor(a.length * q))];
+
+$('btnRun').onclick = () => {
+  const p = P(), N = cnt($('nTrials').value, 5e6);
+  if (!N || p.q <= 0) return;
+  if (p.cont > 0.999) { $('runInfo').textContent = '継続率が高すぎてRUSHがほぼ終わりません。確率か回転数を下げてください'; return; }
+  $('runInfo').textContent = '計算中…';
+  setTimeout(() => {
+    const t0 = performance.now();
+    const r = simulate(p, N), t = theory(p);
+    const cs = r.chains.slice().sort((a, b) => a - b), ps = r.pays.slice().sort((a, b) => a - b);
+    const ge = k => r.chains.filter(c => c >= k).length / N;
+    const stat = (k, v, tt) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="t">${tt || ''}</div></div>`;
+    $('stats').innerHTML =
+      stat('平均連チャン（初当り含む）', r.avgC.toFixed(2) + '連', `理論値 ${t.chain.toFixed(2)}連`) +
+      stat('平均獲得出玉', fmt(r.avgP) + '発', `理論値 ${fmt(t.pay)}発`) +
+      stat('出玉の中央値', fmt(quant(ps, 0.5)) + '発', `上位10%: ${fmt(quant(ps, 0.9))}発以上`) +
+      stat('単発（RUSH 1回で終了）', pct(1 - ge(2)), `理論値 ${pct(1 - p.cont)}`) +
+      stat('10連以上', pct(ge(10)), `理論値 ${pct(Math.pow(p.cont, 9))}`) +
+      stat('20連以上', pct(ge(20)), `理論値 ${pct(Math.pow(p.cont, 19), 2)}`) +
+      stat('平均10R回数', r.avg10.toFixed(2) + '回', `最高 ${r.maxC}連`) +
+      stat('平均RUSH消化回転', r.avgS.toFixed(1) + '回転', `理論値 ${t.spins.toFixed(1)}回転`);
+    // 連チャン分布
+    const cb = [[1, 1], [2, 4], [5, 9], [10, 19], [20, 29], [30, 49], [50, Infinity]];
+    const cc = cb.map(([a, b]) => r.chains.filter(c => c >= a && c <= b).length);
+    drawHist('histChain', '連チャン数の分布', cb.map(([a, b]) => a === b ? `${a}連` : b === Infinity ? `${a}連以上` : `${a}〜${b}連`), cc, N);
+    // 出玉分布
+    const pb = [[0, 999], [1000, 2999], [3000, 4999], [5000, 9999], [10000, 19999], [20000, 29999], [30000, Infinity]];
+    const pc = pb.map(([a, b]) => r.pays.filter(x => x >= a && x <= b).length);
+    drawHist('histPay', '獲得出玉の分布', pb.map(([a, b]) => b === Infinity ? `${a / 1000}千発以上` : a === 0 ? '1千発未満' : `${a / 1000}〜${(b + 1) / 1000}千発`), pc, N);
+    $('runInfo').textContent = `${fmt(N)}回の初当りを試行（${((performance.now() - t0) / 1000).toFixed(2)}秒）`;
+  }, 20);
+};
+function drawHist(id, cap, labels, counts, N) {
+  const mx = Math.max(...counts, 1);
+  $(id).innerHTML = `<div class="cap">${cap}</div>` + labels.map((l, i) =>
+    `<div class="bar"><div class="lbl">${l}</div><div><div class="fill" style="width:${counts[i] / mx * 100}%"></div></div><div>${pct(counts[i] / N)}</div></div>`).join('');
+}
+
+reset();
+</script>
+</body>
+</html>
