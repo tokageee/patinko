@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>e86 スペック再現シミュレーター</title>
+<meta name="claude:search" content="パチンコ機種のスペックを再現したシミュレーター。通常時を1回転ずつ回し、右打ちでは味方と敵のフラグバトルを1入賞ずつ進めて遊べる。大量試行タブでは突破率・継続率・連チャン分布・収支の分布を計算する。暗い画面に赤のアクセントの、パチンコ実機風の遊技シミュレーター。">
+<style>
+  :root {
+    --bg: #0d0f12; --panel: #171a1f; --line: #2a2f37; --text: #e8e6e3; --muted: #8b9098;
+    --red: #d8323c; --red2: #ff5a63; --gold: #e3b341; --blue: #4aa3ff; --green: #3fbf7f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; font-size: 15px; }
+  header { padding: 14px 16px 0; max-width: 760px; margin: 0 auto; position: relative; }
+  header h1, header .sub { padding: 0 64px; text-align: center; }
+  .corner { position: absolute; top: 8px; width: 58px; height: 58px; object-fit: contain; background: #f3efe6; border-radius: 10px; padding: 3px; }
+  .corner.l { left: 8px; } .corner.r { right: 8px; }
+  .ph { display: grid; place-items: center; text-align: center; font-size: 10px; line-height: 1.2; color: var(--muted);
+    border: 1px dashed var(--line); border-radius: 8px; }
+  h1 { font-size: 18px; margin: 0 0 2px; letter-spacing: .04em; }
+  h1 b { color: var(--red2); }
+  .sub { color: var(--muted); font-size: 12px; }
+  nav { display: flex; gap: 4px; margin-top: 12px; border-bottom: 1px solid var(--line); }
+  nav button { background: none; border: 0; color: var(--muted); padding: 10px 14px; font-size: 14px; cursor: pointer;
+    border-bottom: 2px solid transparent; font-family: inherit; }
+  nav button.on { color: var(--text); border-bottom-color: var(--red); }
+  main { max-width: 760px; margin: 0 auto; padding: 14px 16px 40px; }
+  section { display: none; } section.on { display: block; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .stat .k { color: var(--muted); font-size: 11px; }
+  .stat .v { font-size: 17px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .plus { color: var(--green); } .minus { color: var(--red2); }
+  .mode { display: flex; justify-content: space-between; align-items: baseline; }
+  .mode .name { font-size: 16px; font-weight: 700; letter-spacing: .05em; }
+  .mode .name.challenge { color: var(--gold); } .mode .name.op86 { color: var(--red2); }
+  .result { display: none; margin: 12px 0 4px; padding: 12px; border-radius: 10px; text-align: center;
+    border: 1px solid var(--red); background: rgba(216,50,60,.08); }
+  .result.on { display: block; }
+  .result .h { font-size: 13px; color: var(--red2); font-weight: 700; letter-spacing: .08em; }
+  .result .big { font-size: 32px; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; line-height: 1.2; margin-top: 4px; }
+  .result .s { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .counter { text-align: center; margin-top: 10px; color: var(--muted); font-size: 12px; }
+  .counter b { display: block; color: var(--text); font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .reels { display: flex; justify-content: center; gap: 10px; margin: 16px 0 10px; }
+  .reel { width: 64px; height: 80px; border-radius: 8px; background: #0a0b0d; border: 1px solid var(--line);
+    display: grid; place-items: center; font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .reel.hit { border-color: var(--red); color: var(--red2); box-shadow: 0 0 16px rgba(216,50,60,.5); }
+  .battle { display: none; margin: 10px 0; }
+  .battle.on { display: block; }
+  .side { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+  .side .lbl { width: 34px; flex: none; color: var(--muted); font-size: 12px; }
+  .units { display: flex; gap: 6px; }
+  .units { flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .u { aspect-ratio: 1; max-width: 64px; border-radius: 8px; border: 1px solid var(--line); display: grid; place-items: center;
+    overflow: hidden; position: relative; background: #f3efe6; transition: opacity .3s, filter .3s; }
+  .u img, .u .ph { width: 100%; height: 100%; object-fit: contain; border: 0; }
+  .u.ally { border-color: #1d4f7c; box-shadow: inset 0 0 0 2px #2b6cb0; }
+  .u.enemy { border-color: #7a222a; box-shadow: inset 0 0 0 2px #b8323b; }
+  .u.dead { opacity: .22; filter: grayscale(1); box-shadow: none; }
+  .u.dead::after { content: '×'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 34px; color: #000; font-weight: 800; }
+  .u.front { outline: 2px solid var(--gold); outline-offset: 1px; }
+  .panel.play { position: relative; overflow: hidden; }
+  .cutin { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 5; }
+  .cutin.on { display: block; }
+  .cutin .band { position: absolute; left: -10%; right: -10%; top: 38%; height: 130px; transform: translateY(-50%) skewY(-6deg);
+    display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .cutin .band img, .cutin .band .ph { width: 120px; height: 120px; object-fit: contain; transform: skewY(6deg); background: #f3efe6; border-radius: 10px; }
+  .cutin .band .txt { transform: skewY(6deg); font-size: 34px; font-weight: 900; letter-spacing: .06em; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.5); }
+  .cutin.attack .band { background: linear-gradient(90deg, #0b2a4a, #1e5fa8 50%, #0b2a4a); animation: inL .5s ease-out; }
+  .cutin.hit .band { background: linear-gradient(90deg, #4a0b10, #b8323b 50%, #4a0b10); animation: inR .5s ease-out; }
+  .cutin.ichigeki { background: #000; animation: flash 1.4s; }
+  .cutin.ichigeki .band { top: 46%; height: 220px; flex-direction: column; gap: 6px; transform: translateY(-50%); background: none; animation: zoom .6s ease-out; }
+  .cutin.ichigeki .band img, .cutin.ichigeki .band .ph { width: 150px; height: 150px; transform: none; box-shadow: 0 0 0 3px var(--gold), 0 0 40px rgba(227,179,65,.7); }
+  .cutin.ichigeki .band .txt { transform: none; font-size: 56px; color: var(--gold); text-shadow: 0 0 18px rgba(255,90,99,.9); }
+  .cutin.ichigeki .band .sub2 { color: #fff; font-size: 15px; font-weight: 700; letter-spacing: .1em; }
+  .panel.shake { animation: shake .45s; }
+  @keyframes inL { from { transform: translate(-110%, -50%) skewY(-6deg); } to { transform: translate(0, -50%) skewY(-6deg); } }
+  @keyframes inR { from { transform: translate(110%, -50%) skewY(-6deg); } to { transform: translate(0, -50%) skewY(-6deg); } }
+  @keyframes zoom { from { transform: translateY(-50%) scale(2.4); opacity: 0; } to { transform: translateY(-50%) scale(1); opacity: 1; } }
+  @keyframes flash { 0% { background: #fff; } 8% { background: #b8000d; } 20%, 100% { background: rgba(0,0,0,.88); } }
+  @keyframes shake { 0%,100% { transform: none; } 20% { transform: translate(-6px, 3px); } 40% { transform: translate(6px, -3px); } 60% { transform: translate(-4px, 2px); } 80% { transform: translate(3px, -1px); } }
+  @media (prefers-reduced-motion: reduce) { .cutin *, .cutin, .panel.shake { animation: none !important; } }
+  .flag { text-align: center; min-height: 26px; font-weight: 700; font-size: 16px; margin-top: 6px; }
+  .flag.attack { color: var(--blue); } .flag.hit { color: var(--red2); } .flag.ichigeki { color: var(--gold); } .flag.none { color: var(--muted); }
+  .kbox { display: none; margin: 10px 0; }
+  .kbox.on { display: block; }
+  .kslots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .ks { border: 1px solid var(--line); border-radius: 8px; padding: 6px 2px; text-align: center; font-size: 12px; color: var(--muted); }
+  .ks b { display: block; font-size: 14px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .ks.win { border-color: var(--gold); color: var(--gold); background: rgba(227,179,65,.08); }
+  .ks.lose { border-color: #7a222a; color: var(--red2); }
+  .ks.now { border-color: var(--text); color: var(--text); }
+  .vs { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: 8px; margin: 6px 0 12px; }
+  .vs .f { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; }
+  .vs .f .pic { width: 100%; max-width: 130px; aspect-ratio: 1; border-radius: 12px; background: #f3efe6; overflow: hidden; display: grid; place-items: center; }
+  .vs .f .pic img, .vs .f .pic .ph { width: 92%; height: 92%; object-fit: contain; }
+  .vs .f.me .pic { box-shadow: 0 0 0 3px var(--gold); } .vs .f.me { color: var(--gold); }
+  .vs .f.foe .pic { box-shadow: 0 0 0 3px #8e2bd1; } .vs .f.foe { color: #c58bf0; }
+  .vs .f.down .pic { filter: grayscale(1); opacity: .35; }
+  .vs .mid { text-align: center; }
+  .vs .mid b { display: block; font-size: 34px; font-weight: 900; font-style: italic; color: var(--red2); line-height: 1; }
+  .vs .mid span { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .vs .mid .odds { display: block; margin-top: 4px; color: var(--text); font-weight: 700; }
+  .cutin.kwin .band { background: linear-gradient(90deg, #4a3205, #c8961e 50%, #4a3205); animation: inL .5s ease-out; }
+  .cutin.klose .band { background: linear-gradient(90deg, #1d0730, #6b1fa3 50%, #1d0730); animation: inR .5s ease-out; }
+  .cutin.kintro, .cutin.kfull { background: #000; animation: flash 1.4s; }
+  .cutin.kintro .band, .cutin.kfull .band { top: 46%; height: 220px; flex-direction: column; gap: 6px; transform: translateY(-50%); background: none; animation: zoom .6s ease-out; }
+  .cutin.kintro .band img, .cutin.kintro .band .ph, .cutin.kfull .band img, .cutin.kfull .band .ph { width: 150px; height: 150px; transform: none; }
+  .cutin.kintro .band img, .cutin.kintro .band .ph { box-shadow: 0 0 0 3px #8e2bd1, 0 0 40px rgba(142,43,209,.8); }
+  .cutin.kfull .band img, .cutin.kfull .band .ph { box-shadow: 0 0 0 3px var(--gold), 0 0 40px rgba(227,179,65,.8); }
+  .cutin.kintro .band .txt, .cutin.kfull .band .txt { transform: none; font-size: 44px; }
+  .cutin.kintro .band .txt { color: #d6a6ff; text-shadow: 0 0 18px rgba(142,43,209,.9); }
+  .cutin.kfull .band .txt { color: var(--gold); text-shadow: 0 0 18px rgba(255,90,99,.9); }
+  .cutin .band .sub2 { color: #fff; font-size: 15px; font-weight: 700; letter-spacing: .08em; transform: skewY(6deg); }
+  .cutin.kintro .band .sub2, .cutin.kfull .band .sub2, .cutin.ichigeki .band .sub2 { transform: none; }
+  .cutin .tbox { transform: skewY(6deg); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .cutin .tbox .txt, .cutin .tbox .sub2 { transform: none; }
+  .cutin .tbox .txt { font-size: clamp(22px, 7vw, 34px); white-space: nowrap; }
+  .cutin.duo .tbox .txt, .cutin.heroine .tbox .txt { font-size: clamp(20px, 5.6vw, 30px); }
+  .movie { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.88); display: none; align-items: center; justify-content: center; padding: 16px; }
+  .movie.on { display: flex; }
+  .movie .box { width: min(760px, 100%); }
+  .movie .h { color: var(--gold); font-weight: 800; font-size: 18px; text-align: center; margin-bottom: 10px; letter-spacing: .06em; }
+  .movie .frame { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 2px var(--gold); }
+  .movie iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .movie .row2 { display: flex; gap: 8px; margin-top: 12px; }
+  .movie .row2 a, .movie .row2 button { flex: 1; min-height: 44px; display: grid; place-items: center; border-radius: 8px; font-size: 14px; font-family: inherit;
+    border: 1px solid var(--line); background: #22262d; color: var(--text); text-decoration: none; cursor: pointer; }
+  .movie .row2 button { background: var(--red); border-color: var(--red); color: #fff; font-weight: 700; }
+  /* 通常時の演出 */
+  .bgs { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+  .bgs > div { position: absolute; inset: 0; opacity: 0; transition: opacity .6s; }
+  .bgs > div.on { opacity: 1; }
+  .bgs svg { width: 100%; height: 100%; display: block; }
+  .bgs::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,12,16,.35), rgba(10,12,16,.55) 45%, rgba(10,12,16,.85) 78%); }
+  .panel.play > :not(.bgs):not(.cutin):not(.rflash):not(.gearfx) { position: relative; z-index: 1; }
+  .panel.play .mode .name, .panel.play .mode .sub, .panel.play .counter { text-shadow: 0 1px 3px rgba(0,0,0,.9); }
+  .reel.spin { color: #6d7580; filter: blur(1.2px); }
+  .reel.tenpai { border-color: var(--gold); box-shadow: 0 0 14px rgba(227,179,65,.45); }
+  .banner { min-height: 30px; text-align: center; margin: -2px 0 4px; }
+  .banner span { display: inline-block; padding: 4px 14px; border-radius: 6px; font-weight: 900; letter-spacing: .08em; font-size: 16px; animation: pop .35s ease-out; }
+  .banner .reach { background: #2a2f37; color: #fff; }
+  .banner .wasure { background: #4b2a6b; color: #e7d3ff; }
+  .banner .scenario { background: #1f5a3a; color: #d8ffe9; }
+  .banner .battle { background: #8a1f27; color: #fff; }
+  .banner .climax { background: linear-gradient(90deg, #8a5b06, #f3c64b, #8a5b06); color: #1a1205; font-size: 18px; }
+  .banner .zenkaiten { background: linear-gradient(90deg, #ff4d4d, #ffb84d, #fff94d, #4dff88, #4db8ff, #b84dff); color: #111; font-size: 18px; }
+  .banner .holdchg { background: var(--gold); color: #1a1205; }
+  @keyframes pop { from { transform: scale(1.6); opacity: 0; } to { transform: none; opacity: 1; } }
+  .holds { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 4px 0 2px; }
+  .holds .lbl2 { font-size: 11px; color: var(--muted); }
+  .hd { width: 16px; height: 16px; border-radius: 50%; background: #d9dde3; box-shadow: inset 0 -2px 0 rgba(0,0,0,.25); transition: background .2s; }
+  .hd.cur { width: 26px; height: 26px; }
+  .hd.blue { background: #3d8bff; } .hd.green { background: #2fcf6a; } .hd.red { background: #ff3b45; }
+  .hd.gold { background: radial-gradient(circle at 35% 30%, #fff6c8, #f3c64b 45%, #a8780a); box-shadow: 0 0 10px rgba(243,198,75,.8); }
+  .hd.rainbow { background: conic-gradient(#ff4d4d, #ffb84d, #fff94d, #4dff88, #4db8ff, #b84dff, #ff4d4d); box-shadow: 0 0 12px rgba(255,255,255,.7); }
+  .hd.chg { animation: pop .4s ease-out; }
+  .cutin.battle .band { background: linear-gradient(90deg, #4a0b10, #b8323b 50%, #4a0b10); animation: inL .45s ease-out; }
+  .cutin.battle .band img, .cutin.battle .band .ph { width: 96px; height: 96px; }
+  .cutin.yokoku .band { background: linear-gradient(90deg, #111, #3b3f46 50%, #111); animation: inL .45s ease-out; }
+  .cutin.duo .band { background: linear-gradient(90deg, #0b2a4a, #7a2c68 50%, #0b2a4a); animation: inR .45s ease-out; }
+  .cutin.duo .band img, .cutin.duo .band .ph { width: 76px; height: 76px; }
+  .cutin.duo .band { gap: 8px; }
+  .cutin.heroine .band { background: linear-gradient(90deg, #3a0b2c, #d1488f 50%, #3a0b2c); animation: inR .45s ease-out; }
+  .cutin.climax, .cutin.ichiY { background: #000; animation: flash 1.4s; }
+  .cutin.climax .band, .cutin.ichiY .band { top: 46%; height: 220px; flex-direction: column; gap: 6px; transform: translateY(-50%); background: none; animation: zoom .6s ease-out; }
+  .cutin.climax .band img, .cutin.climax .band .ph, .cutin.ichiY .band img, .cutin.ichiY .band .ph { width: 150px; height: 150px; transform: none; box-shadow: 0 0 0 3px var(--gold), 0 0 40px rgba(227,179,65,.8); }
+  .cutin.climax .band .txt, .cutin.ichiY .band .txt { transform: none; font-size: 40px; color: var(--gold); text-shadow: 0 0 18px rgba(255,90,99,.9); }
+  .cutin.climax .band .sub2, .cutin.ichiY .band .sub2 { transform: none; }
+  .rflash { position: absolute; inset: 0; pointer-events: none; z-index: 4; opacity: 0; }
+  .rflash.go { animation: rf .9s ease-out; }
+  .rflash.m86 { background: radial-gradient(circle at 50% 45%, #fff, rgba(220,230,255,.6) 40%, transparent 75%); }
+  .rflash.shin { background: radial-gradient(circle at 50% 45%, #fff, rgba(255,120,120,.6) 40%, transparent 75%); }
+  .rflash.lena { background: radial-gradient(circle at 50% 45%, #fff, rgba(110,170,255,.65) 40%, transparent 75%); }
+  .rflash.fred { background: radial-gradient(circle at 50% 45%, #fff, rgba(255,205,120,.65) 40%, transparent 75%); }
+  .rflash.duo { background: radial-gradient(circle at 50% 45%, #fff, rgba(200,200,255,.6) 40%, transparent 75%); }
+  .rflash.red { background: radial-gradient(circle at 50% 45%, #fff, rgba(255,40,50,.85) 35%, rgba(120,0,10,.5) 70%, transparent 90%); }
+  .rflash.go.red { animation: rf 1.3s ease-out; }
+  .rflash.blue { background: radial-gradient(circle at 50% 45%, #fff, rgba(61,139,255,.85) 35%, rgba(10,40,110,.5) 70%, transparent 90%); }
+  .rflash.green { background: radial-gradient(circle at 50% 45%, #fff, rgba(47,207,106,.85) 35%, rgba(8,80,30,.5) 70%, transparent 90%); }
+  .rflash.purple { background: radial-gradient(circle at 50% 45%, #fff, rgba(160,70,230,.85) 35%, rgba(60,10,100,.5) 70%, transparent 90%); }
+  .rflash.rainbow { background: conic-gradient(from 0deg at 50% 45%, rgba(255,77,77,.85), rgba(255,184,77,.85), rgba(255,249,77,.85), rgba(77,255,136,.85), rgba(77,184,255,.85), rgba(184,77,255,.85), rgba(255,77,77,.85)); }
+  .rflash.go.blue, .rflash.go.green, .rflash.go.purple, .rflash.go.rainbow { animation: rf 1.3s ease-out; }
+  .cutin .vsrow { display: flex; align-items: center; gap: 10px; }
+  .cutin .vsrow img, .cutin .vsrow .ph { width: 120px !important; height: 120px !important; background: #f3efe6; border-radius: 10px; }
+  .cutin .vsrow b { font-size: 34px; font-weight: 900; font-style: italic; color: var(--red2); text-shadow: 0 0 12px rgba(255,90,99,.8); }
+  .cutin.fredc .band { background: linear-gradient(90deg, #3a0b2c, #e0559b 50%, #3a0b2c); animation: inL .45s ease-out; }
+  .cutin.fredp { background: #000; animation: flash 1.4s; }
+  .cutin.fredp .band { top: 46%; height: 220px; flex-direction: column; gap: 6px; transform: translateY(-50%); background: none; animation: zoom .6s ease-out; }
+  .cutin.fredp .band img, .cutin.fredp .band .ph { width: 150px; height: 150px; transform: none; box-shadow: 0 0 0 3px #fff, 0 0 40px rgba(255,120,200,.9); }
+  .cutin.fredp .band .txt { transform: none; font-size: 44px; background: linear-gradient(90deg, #ff4d4d, #ffb84d, #fff94d, #4dff88, #4db8ff, #b84dff); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
+  .cutin.fredp .band .sub2 { transform: none; }
+  .rflash span:empty { display: none; }
+  #btnFred { display: none; background: #6b2a5a; border-color: #a2458b; }
+  #btnFred.on { display: block; }
+  .rflash span { position: absolute; left: 50%; transform: translateX(-50%); top: 40%; white-space: nowrap; padding: 4px 12px; border-radius: 8px; background: rgba(255,255,255,.88); text-align: center; font-weight: 900; font-size: clamp(18px, 5.5vw, 26px); letter-spacing: .1em; color: #111; text-shadow: 0 0 10px #fff; }
+  @keyframes rf { 0% { opacity: 0; } 12% { opacity: 1; } 55% { opacity: .9; } 100% { opacity: 0; } }
+  .hd.sb { box-shadow: 0 0 0 2px #fff, 0 0 8px rgba(255,255,255,.8); }
+  .hd.sb.sbred { box-shadow: 0 0 0 2px #ff3b45, 0 0 10px rgba(255,59,69,.9); }
+  select { background: #0a0b0d; border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 7px 8px; font-size: 14px; font-family: inherit; }
+  .gearfx { position: absolute; inset: 0; z-index: 4; pointer-events: none; display: none; place-items: center; align-content: start; padding-top: 70px; gap: 6px; background: radial-gradient(circle, rgba(255,200,60,.35), transparent 65%); }
+  .gearfx.on { display: grid; }
+  .gearfx svg { width: 120px; height: 120px; animation: gspin .5s linear infinite; filter: drop-shadow(0 0 12px rgba(255,200,60,.9)); }
+  .gearfx b { font-size: clamp(26px, 8vw, 40px); font-weight: 900; color: #ffd34d; letter-spacing: .1em; text-shadow: 0 0 14px rgba(255,120,0,.9), 0 2px 0 #000; }
+  .panel.gshake { animation: gshake .08s linear infinite; }
+  @keyframes gspin { to { transform: rotate(360deg); } }
+  @keyframes gshake { 0% { transform: translate(2px, -1px); } 25% { transform: translate(-2px, 2px); } 50% { transform: translate(2px, 1px); } 75% { transform: translate(-1px, -2px); } 100% { transform: translate(1px, 1px); } }
+  @media (prefers-reduced-motion: reduce) { .panel.gshake, .gearfx svg { animation: none; } }
+  .myrow { display: none; margin-top: 8px; font-size: 12px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+  .myrow b { color: var(--text); font-size: 13px; }
+  .myrow.near, .myrow.done { display: block; }
+  .cnotice { display: none; margin: 8px auto 0; width: fit-content; padding: 5px 14px; border-radius: 999px; font-size: 13px; font-weight: 800; letter-spacing: .06em;
+    color: #1a1205; background: linear-gradient(90deg, #c8961e, #ffe27a, #c8961e); box-shadow: 0 0 14px rgba(255,210,80,.6); animation: cpulse 1.2s ease-in-out infinite; }
+  .cnotice b { font-size: 17px; font-variant-numeric: tabular-nums; }
+  .cnotice.on { display: block; }
+  @keyframes cpulse { 50% { box-shadow: 0 0 26px rgba(255,210,80,.95); } }
+  .myrow.near { color: #ffd34d; } .myrow.near b { color: #ffd34d; }
+  .myrow.done { color: var(--red2); } .myrow.done b { color: var(--red2); }
+  .demo summary { cursor: pointer; color: var(--muted); font-size: 14px; font-weight: 600; min-height: 28px; }
+  .demos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+  .demos button { min-height: 44px; border-radius: 8px; border: 1px solid var(--line); background: #22262d; color: var(--text); font-family: inherit; font-size: 13px; cursor: pointer; }
+  .ktotal { text-align: center; margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .ktotal b { color: var(--gold); font-size: 16px; }
+  .mode .name.kiriya { color: var(--gold); }
+  .msg { text-align: center; min-height: 22px; color: var(--gold); font-weight: 700; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+  button.b { flex: 1; min-width: 100px; padding: 12px 10px; border-radius: 8px; border: 1px solid var(--line);
+    background: #22262d; color: var(--text); font-size: 14px; font-family: inherit; cursor: pointer; }
+  button.b.primary { background: var(--red); border-color: var(--red); color: #fff; font-weight: 700; }
+  button.b:disabled { opacity: .4; cursor: default; }
+  .row { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+  .row label { display: flex; align-items: center; gap: 6px; }
+  input[type=number] { width: 90px; background: #0a0b0d; border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 7px 8px; font-size: 14px; }
+  .log { max-height: 260px; overflow-y: auto; font-size: 13px; line-height: 1.7; }
+  .log div { border-bottom: 1px solid #1f2329; padding: 2px 0; }
+  .log .t { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
+  .log .big { color: var(--gold); }
+  h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; letter-spacing: .05em; }
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  .form input { width: 100%; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td, th { padding: 6px 4px; border-bottom: 1px solid #22262d; text-align: left; font-weight: normal; }
+  th { color: var(--muted); font-size: 12px; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .bars { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+  .bar { display: grid; grid-template-columns: 74px 1fr 56px; align-items: center; gap: 6px; }
+  .bar .track { background: #0a0b0d; height: 14px; border-radius: 3px; overflow: hidden; }
+  .bar .fill { height: 100%; background: var(--red); }
+  .bar .fill.pos { background: var(--green); }
+  .bar .p { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .progress { height: 4px; background: #0a0b0d; border-radius: 2px; overflow: hidden; margin-top: 10px; }
+  .progress div { height: 100%; width: 0; background: var(--red); transition: width .1s; }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.6; }
+  @media (max-width: 520px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .form { grid-template-columns: 1fr; }
+    .reel { width: 56px; height: 70px; font-size: 34px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <span id="cornerL"></span><span id="cornerR"></span>
+  <h1><b>e86</b>-エイティシックス- スペック再現シミュレーター</h1>
+  <div class="sub">1/239.1・LT継続約79%・フラグ管理バトルシステム</div>
+  <nav>
+    <button data-tab="play" class="on">遊技</button>
+    <button data-tab="batch">大量試行</button>
+    <button data-tab="spec">スペック</button>
+  </nav>
+</header>
+<main>
+  <!-- 遊技 -->
+  <section id="play" class="on">
+    <div class="stats">
+      <div class="stat"><div class="k">投資</div><div class="v" id="sInvest">0円</div></div>
+      <div class="stat"><div class="k">持ち玉</div><div class="v" id="sBalls">0玉</div></div>
+      <div class="stat"><div class="k">収支</div><div class="v" id="sProfit">0円</div></div>
+      <div class="stat"><div class="k">総回転</div><div class="v" id="sSpins">0</div></div>
+    </div>
+    <div class="myrow" id="myRow">差玉 <b id="sDiff">0</b>　MY <b id="sMy">0</b>　コンプリートまで <b id="sLeft">95,000</b></div>
+    <div class="panel play" id="playPanel" style="margin-top:12px">
+      <div class="bgs" id="bgs"><div data-bg="rep"></div><div data-bg="fed"></div><div data-bg="night"></div></div>
+      <div class="cutin" id="cutin"><div class="band"></div></div>
+      <div class="rflash" id="rflash"><span>レギンレイヴフラッシュ</span></div>
+      <div class="gearfx" id="gearfx"><svg viewBox="-50 -50 100 100"><g fill="#f3c64b" stroke="#8a5b06" stroke-width="2"><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(0)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(45)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(90)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(135)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(180)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(225)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(270)"/><rect x="-7" y="-48" width="14" height="16" rx="2" transform="rotate(315)"/><circle r="34"/></g><circle r="12" fill="#1a1205"/></svg><b>ギアバイブ</b></div>
+      <div class="mode"><span class="name" id="modeName">通常時</span><span class="sub" id="modeSub">左打ち</span></div>
+      <div class="cnotice" id="cNotice">COMPLETE まで あと <b id="cLeft">5,000</b> 発</div>
+      <div class="counter">回転数<b id="sCur">0</b></div>
+      <div class="banner" id="banner"></div>
+      <div class="reels" id="reels"><div class="reel">8</div><div class="reel">6</div><div class="reel">1</div></div>
+      <div class="holds" id="holds"><span class="lbl2">当該</span><span class="hd cur" id="hCur"></span><span class="lbl2">保留</span><span class="hd"></span><span class="hd"></span><span class="hd"></span><span class="hd"></span></div>
+      <div class="battle" id="battle">
+        <div class="side"><span class="lbl">味方</span><div class="units" id="allies"></div></div>
+        <div class="side"><span class="lbl">敵</span><div class="units" id="enemies"></div></div>
+        <div class="flag" id="flag"></div>
+      </div>
+      <div class="kbox" id="kiriya">
+        <div class="vs">
+          <div class="f me" id="vsMe"><div class="pic" id="vsMePic"></div>死神</div>
+          <div class="mid"><b>VS</b><span id="vsRound">1戦目</span><span class="odds" id="vsOdds">勝利保証</span></div>
+          <div class="f foe" id="vsFoe"><div class="pic" id="vsFoePic"></div>キリヤ</div>
+        </div>
+        <div class="kslots" id="kslots"></div>
+        <div class="ktotal">1500BONUS＋上乗せ　合計 <b id="ktotal">0</b> 個</div>
+      </div>
+      <div class="result" id="result">
+        <div class="h" id="rHead">RUSH終了</div>
+        <div class="big" id="rPay">0個</div>
+        <div class="s" id="rSub"></div>
+      </div>
+      <div class="msg" id="msg"></div>
+      <div class="controls" style="margin-top:12px">
+        <button class="b primary" id="btnStep">1回転</button>
+        <button class="b" id="btnAuto">オート</button>
+        <button class="b" id="btnReset">リセット</button>
+        <button class="b" id="btnFred">フレデリカ</button>
+      </div>
+      <div class="row">
+        <label>回転率 <input type="number" id="pRate" value="18" step="0.5" min="12.5"> 回/1000円</label>
+        <label>速さ <input type="range" id="pSpeed" min="1" max="5" value="3"></label>
+        <label><input type="checkbox" id="pStop" checked> 初当りでオート停止</label>
+        <label><input type="checkbox" id="pSound"> 音を出す</label>
+        <label>先バレ音 <select id="pSnd"><option value="synth">合成</option><option value="rec">録音</option></select></label>
+        <label>ギアバイブ <select id="pGear"><option value="normal">通常</option><option value="up">UP</option><option value="sup">超UP</option></select></label>
+        <label>先バレ <select id="pSaki"><option value="off">OFF</option><option value="m86">86MODE</option><option value="shin">シンMODE</option><option value="lena">レーナMODE</option><option value="fred">フレデリカMODE</option><option value="duo">シン＆レーナMODE</option></select></label>
+      </div>
+    </div>
+    <details class="panel demo">
+      <summary>演出デモ（次の1回転で見る）</summary>
+      <div class="demos" id="demos"></div>
+      <div class="note" style="margin-top:8px">デモの回転も収支・回転数に数えます。結果（当り／ハズレ）はボタン名のとおりに固定されます。</div>
+    </details>
+    <div class="panel">
+      <h2>履歴</h2>
+      <div class="row" style="margin:0 0 8px">初当り <b id="sFirst" style="color:var(--text)">0</b> 回・大当り <b id="sHits" style="color:var(--text)">0</b> 回・最大 <b id="sMaxChain" style="color:var(--text)">0</b> 連・最大獲得 <b id="sMaxRush" style="color:var(--text)">0</b> 個</div>
+      <div class="log" id="log"></div>
+    </div>
+  </section>
+
+  <!-- 大量試行 -->
+  <section id="batch">
+    <div class="panel">
+      <h2>条件</h2>
+      <div class="form">
+        <label>回転率（回/1000円）<input type="number" id="bRate" value="18" step="0.5" min="12.5"></label>
+        <label>換金（円/玉）<input type="number" id="bYen" value="4" step="0.01"></label>
+        <label>1人あたりの回転数<input type="number" id="bSpins" value="2000" step="100"></label>
+        <label>人数<input type="number" id="bPlayers" value="10000" step="1000"></label>
+        <label>初当りの分析回数<input type="number" id="bHits" value="1000000" step="100000"></label>
+        <label>シード（空欄でランダム）<input type="number" id="bSeed" placeholder="例: 86"></label>
+      </div>
+      <div class="controls" style="margin-top:14px"><button class="b primary" id="btnRun">実行</button></div>
+      <div class="progress"><div id="prog"></div></div>
+    </div>
+    <div id="bOut"></div>
+  </section>
+
+  <!-- スペック -->
+  <section id="spec">
+    <div class="panel"><h2>使っている数値</h2><table id="specTable"></table></div>
+    <div class="panel note">
+      LAST JUDGEの発生率は公表されていないため、成功期待度を約29%とし、突破率約55%・継続率約79%（どちらもLAST JUDGE込み）になるように逆算しています。
+      ラウンド中の実獲得は1500個→約1400個（300個→約280個）としています。バトル中の玉の増減は0としています。
+    </div>
+  </section>
+</main>
+
+<div class="movie" id="complete" role="dialog" aria-label="コンプリート">
+  <div class="box" style="text-align:center">
+    <div class="h" style="font-size:26px">COMPLETE</div>
+    <p style="color:var(--text);line-height:1.8;margin:6px 0 14px">MY（差玉の最大）が95,000発に達したため、<br>本日の遊技は終了しました。</p>
+    <div class="note" id="completeInfo" style="margin-bottom:14px"></div>
+    <div class="row2"><button id="completeReset">閉店・リセット</button><a id="completeClose" href="#" role="button">結果を見る</a></div>
+  </div>
+</div>
+<div class="movie" id="movie" role="dialog" aria-label="キリヤ血戦 完全撃破">
+  <div class="box">
+    <div class="h">キリヤ血戦 完全撃破！</div>
+    <div class="frame" id="movieFrame"></div>
+    <div class="row2">
+      <a id="movieLink" href="https://youtu.be/dfOsUNxc2Xg" target="_blank" rel="noopener">YouTubeで見る</a>
+      <button id="movieClose">閉じる</button>
+    </div>
+  </div>
+</div>
+<script src="engine.js"></script>
+<script src="effects.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const fmt = (x) => Math.round(x).toLocaleString('ja-JP');
+  const pct = (x, d = 2) => (x * 100).toFixed(d) + '%';
+  const yen = (x) => (x > 0 ? '+' : '') + fmt(x) + '円';
+
+  // タブ
+  document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x === b));
+    document.querySelectorAll('main section').forEach((s) => s.classList.toggle('on', s.id === b.dataset.tab));
+  }));
+
+  // ================= 画像（いらすとや） =================
+  const IMG = {
+    shinigami: { src: 'img/shinigami.png', alt: '死神' },
+    operator: { src: 'img/operator.png', alt: 'オペレーター' },
+    man: { src: 'img/tank_man.png', alt: '戦車（男）' },
+    woman: { src: 'img/tank_woman.png', alt: '戦車（女）' },
+    tank: { src: 'img/tank.png', alt: '敵戦車' },
+    kiriya: { src: 'img/kiriya.png', alt: 'キリヤ' },
+    frederica: { src: 'img/frederica.png', alt: 'フレデリカ' },
+    repfoe: { src: 'img/republic_foe.png', alt: '共和国の敵' },
+  };
+  // 画像。読み込めなければ文字の代役に差し替える
+  function pic(key, cls) {
+    const i = document.createElement('img');
+    i.src = IMG[key].src; i.alt = IMG[key].alt; i.loading = 'eager'; i.referrerPolicy = 'no-referrer';
+    if (cls) i.className = cls;
+    i.onerror = () => { const d = document.createElement('div'); d.className = 'ph ' + (cls || ''); d.textContent = IMG[key].alt; i.replaceWith(d); };
+    return i;
+  }
+  $('cornerL').replaceWith(pic('shinigami', 'corner l'));
+  $('cornerR').replaceWith(pic('operator', 'corner r'));
+  // 味方の並び（左→右）。被弾は右端から離脱、攻撃は右端のキャラが行う
+  $('vsMePic').appendChild(pic('shinigami'));
+   $('vsFoePic').appendChild(pic('kiriya'));
+  const BG_SVG = {
+    rep: '<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c7d0f7"/><stop offset="1" stop-color="#8a95dc"/></linearGradient><linearGradient id="col" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#dcd6ef"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#cfc8e6"/></linearGradient><linearGradient id="win" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8dc"/><stop offset="1" stop-color="#ffe2a8"/></linearGradient><linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9aee0"/><stop offset="1" stop-color="#7f74b8"/></linearGradient></defs><rect width="400" height="300" fill="url(#wall)"/><rect y="0" width="400" height="26" fill="#eef0fb"/><path d="M62 210 V120 A23.0 23.0 0 0 1 108 120 V210 Z" fill="url(#win)" stroke="#f4f1fb" stroke-width="4"/><line x1="77.33333333333333" y1="105.0" x2="77.33333333333333" y2="210" stroke="#f4f1fb" stroke-width="1.5" opacity=".7"/><line x1="92.66666666666667" y1="105.0" x2="92.66666666666667" y2="210" stroke="#f4f1fb" stroke-width="1.5" opacity=".7"/><line x1="62" y1="160" x2="108" y2="160" stroke="#f4f1fb" stroke-width="1.5" opacity=".7"/><path d="M292 210 V120 A23.0 23.0 0 0 1 338 120 V210 Z" fill="url(#win)" stroke="#f4f1fb" stroke-width="4"/><line x1="307.3333333333333" y1="105.0" x2="307.3333333333333" y2="210" stroke="#f4f1fb" stroke-width="1.5" opacity=".7"/><line x1="322.6666666666667" y1="105.0" x2="322.6666666666667" y2="210" stroke="#f4f1fb" stroke-width="1.5" opacity=".7"/><line x1="292" y1="160" x2="338" y2="160" stroke="#f4f1fb" stroke-width="1.5" opacity=".7"/><path d="M168 218 V110 A32 32 0 0 1 232 110 V218 Z" fill="url(#win)" stroke="#f4f1fb" stroke-width="4"/><path d="M160 70 Q172 140 164 220 L184 220 Q178 140 186 76 Z" fill="#d9434c"/><path d="M240 70 Q228 140 236 220 L216 220 Q222 140 214 76 Z" fill="#d9434c"/><rect x="156" y="66" width="88" height="8" rx="4" fill="#d6a93b"/><g><rect x="6" y="78" width="16" height="34" fill="#c23540"/><path d="M6 112 L14 104 L22 112" fill="#8e9be0"/><circle cx="14" cy="92" r="3.5" fill="#f3c64b"/></g><g><rect x="108" y="78" width="16" height="34" fill="#c23540"/><path d="M108 112 L116 104 L124 112" fill="#8e9be0"/><circle cx="116" cy="92" r="3.5" fill="#f3c64b"/></g><g><rect x="276" y="78" width="16" height="34" fill="#c23540"/><path d="M276 112 L284 104 L292 112" fill="#8e9be0"/><circle cx="284" cy="92" r="3.5" fill="#f3c64b"/></g><g><rect x="378" y="78" width="16" height="34" fill="#c23540"/><path d="M378 112 L386 104 L394 112" fill="#8e9be0"/><circle cx="386" cy="92" r="3.5" fill="#f3c64b"/></g><g><rect x="28" y="70" width="22" height="160" fill="url(#col)"/><rect x="23" y="60" width="32" height="12" rx="2" fill="#f4f1fb"/><rect x="23" y="226" width="32" height="12" rx="2" fill="#e6e1f3"/></g><g><rect x="128" y="70" width="22" height="160" fill="url(#col)"/><rect x="123" y="60" width="32" height="12" rx="2" fill="#f4f1fb"/><rect x="123" y="226" width="32" height="12" rx="2" fill="#e6e1f3"/></g><g><rect x="250" y="70" width="22" height="160" fill="url(#col)"/><rect x="245" y="60" width="32" height="12" rx="2" fill="#f4f1fb"/><rect x="245" y="226" width="32" height="12" rx="2" fill="#e6e1f3"/></g><g><rect x="350" y="70" width="22" height="160" fill="url(#col)"/><rect x="345" y="60" width="32" height="12" rx="2" fill="#f4f1fb"/><rect x="345" y="226" width="32" height="12" rx="2" fill="#e6e1f3"/></g><rect y="232" width="400" height="68" fill="url(#floor)"/><g stroke="#e3ddf7" stroke-width="1" opacity=".5"><line x1="0" y1="250" x2="400" y2="250"/><line x1="0" y1="272" x2="400" y2="272"/><line x1="200" y1="232" x2="80" y2="300"/><line x1="200" y1="232" x2="320" y2="300"/><ellipse cx="200" cy="268" rx="70" ry="14" fill="none"/></g><g stroke="#d6a93b" stroke-width="2" fill="none"><line x1="90" y1="0" x2="90" y2="40"/><path d="M56 48 Q90 70 124 48"/><path d="M68 44 Q90 58 112 44"/></g><circle cx="56" cy="46" r="3" fill="#ffe27a"/><circle cx="68" cy="46" r="3" fill="#ffe27a"/><circle cx="90" cy="42" r="3" fill="#ffe27a"/><circle cx="112" cy="46" r="3" fill="#ffe27a"/><circle cx="124" cy="46" r="3" fill="#ffe27a"/><circle cx="90" cy="40" r="5" fill="#d6a93b"/><g stroke="#d6a93b" stroke-width="2" fill="none"><line x1="200" y1="0" x2="200" y2="40"/><path d="M166 48 Q200 70 234 48"/><path d="M178 44 Q200 58 222 44"/></g><circle cx="166" cy="46" r="3" fill="#ffe27a"/><circle cx="178" cy="46" r="3" fill="#ffe27a"/><circle cx="200" cy="42" r="3" fill="#ffe27a"/><circle cx="222" cy="46" r="3" fill="#ffe27a"/><circle cx="234" cy="46" r="3" fill="#ffe27a"/><circle cx="200" cy="40" r="5" fill="#d6a93b"/><g stroke="#d6a93b" stroke-width="2" fill="none"><line x1="310" y1="0" x2="310" y2="40"/><path d="M276 48 Q310 70 344 48"/><path d="M288 44 Q310 58 332 44"/></g><circle cx="276" cy="46" r="3" fill="#ffe27a"/><circle cx="288" cy="46" r="3" fill="#ffe27a"/><circle cx="310" cy="42" r="3" fill="#ffe27a"/><circle cx="332" cy="46" r="3" fill="#ffe27a"/><circle cx="344" cy="46" r="3" fill="#ffe27a"/><circle cx="310" cy="40" r="5" fill="#d6a93b"/></svg>',
+    fed: '<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sky2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fc3dc"/><stop offset=".7" stop-color="#efd9a8"/></linearGradient><linearGradient id="gnd2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9bb83"/><stop offset="1" stop-color="#b8975e"/></linearGradient></defs><rect width="400" height="300" fill="url(#sky2)"/><path d="M0 190 L60 170 L120 182 L190 160 L260 178 L330 165 L400 180 V220 H0 Z" fill="#c9b28a" opacity=".7"/><rect y="214" width="400" height="86" fill="url(#gnd2)"/><path d="M0 214 H400" stroke="#a88b5a" stroke-width="2"/><path d="M20 226 V184.0 A85.0 78.0 0 0 1 190 184.0 V226 Z" fill="#ece0c4"/><path d="M113.50000000000001 226 V184.0 A85.0 78.0 0 0 0 105.0 106 A85.0 78.0 0 0 1 190 184.0 V226 Z" fill="#fff6e2" opacity=".6"/><line x1="48.33333333333333" y1="226" x2="48.33333333333333" y2="125.86223258500547" stroke="#bfae8c" stroke-width="1"/><line x1="76.66666666666666" y1="226" x2="76.66666666666666" y2="110.46089475659906" stroke="#bfae8c" stroke-width="1"/><line x1="105.0" y1="226" x2="105.0" y2="106.0" stroke="#bfae8c" stroke-width="1"/><line x1="133.33333333333331" y1="226" x2="133.33333333333331" y2="110.46089475659906" stroke="#bfae8c" stroke-width="1"/><line x1="161.66666666666666" y1="226" x2="161.66666666666666" y2="125.86223258500547" stroke="#bfae8c" stroke-width="1"/><rect x="80" y="180" width="50" height="46" fill="#6f6250"/><path d="M215 224 V205.1 A35.0 35.1 0 0 1 285 205.1 V224 Z" fill="#e6d6b4"/><path d="M253.5 224 V205.1 A35.0 35.1 0 0 0 250.0 170 A35.0 35.1 0 0 1 285 205.1 V224 Z" fill="#fbf0d8" opacity=".6"/><line x1="226.66666666666666" y1="224" x2="226.66666666666666" y2="178.93800466325246" stroke="#bfae8c" stroke-width="1"/><line x1="238.33333333333334" y1="224" x2="238.33333333333334" y2="172.00740264046956" stroke="#bfae8c" stroke-width="1"/><line x1="250.0" y1="224" x2="250.0" y2="170.0" stroke="#bfae8c" stroke-width="1"/><line x1="261.6666666666667" y1="224" x2="261.6666666666667" y2="172.00740264046956" stroke="#bfae8c" stroke-width="1"/><line x1="273.3333333333333" y1="224" x2="273.3333333333333" y2="178.93800466325246" stroke="#bfae8c" stroke-width="1"/><path d="M295 222 V205.9 A30.0 29.900000000000002 0 0 1 355 205.9 V222 Z" fill="#e6d6b4"/><path d="M328.0 222 V205.9 A30.0 29.900000000000002 0 0 0 325.0 176 A30.0 29.900000000000002 0 0 1 355 205.9 V222 Z" fill="#fbf0d8" opacity=".6"/><line x1="305.0" y1="222" x2="305.0" y2="183.6138558242521" stroke="#bfae8c" stroke-width="1"/><line x1="315.0" y1="222" x2="315.0" y2="177.71000965669631" stroke="#bfae8c" stroke-width="1"/><line x1="325.0" y1="222" x2="325.0" y2="176.0" stroke="#bfae8c" stroke-width="1"/><line x1="335.0" y1="222" x2="335.0" y2="177.71000965669631" stroke="#bfae8c" stroke-width="1"/><line x1="345.0" y1="222" x2="345.0" y2="183.6138558242521" stroke="#bfae8c" stroke-width="1"/><path d="M352 220 V206.7 A23.0 24.7 0 0 1 398 206.7 V220 Z" fill="#e6d6b4"/><path d="M377.3 220 V206.7 A23.0 24.7 0 0 0 375.0 182 A23.0 24.7 0 0 1 398 206.7 V220 Z" fill="#fbf0d8" opacity=".6"/><line x1="359.6666666666667" y1="220" x2="359.6666666666667" y2="188.2897069852517" stroke="#bfae8c" stroke-width="1"/><line x1="367.3333333333333" y1="220" x2="367.3333333333333" y2="183.41261667292304" stroke="#bfae8c" stroke-width="1"/><line x1="375.0" y1="220" x2="375.0" y2="182.0" stroke="#bfae8c" stroke-width="1"/><line x1="382.6666666666667" y1="220" x2="382.6666666666667" y2="183.41261667292304" stroke="#bfae8c" stroke-width="1"/><line x1="390.3333333333333" y1="220" x2="390.3333333333333" y2="188.2897069852517" stroke="#bfae8c" stroke-width="1"/><line x1="0" y1="212" x2="400" y2="212" stroke="#8a7c63" stroke-width="1"/><line x1="4" y1="226" x2="4" y2="212" stroke="#8a7c63" stroke-width="1.5"/><line x1="26" y1="226" x2="26" y2="212" stroke="#8a7c63" stroke-width="1.5"/><line x1="48" y1="226" x2="48" y2="212" stroke="#8a7c63" stroke-width="1.5"/><line x1="70" y1="226" x2="70" y2="212" stroke="#8a7c63" stroke-width="1.5"/><line x1="92" y1="226" x2="92" y2="212" stroke="#8a7c63" stroke-width="1.5"/><line x1="114" y1="226" x2="114" y2="212" stroke="#8a7c63" stroke-width="1.5"/><line x1="136" y1="226" x2="136" y2="212" stroke="#8a7c63" stroke-width="1.5"/><line x1="158" y1="226" x2="158" y2="212" stroke="#8a7c63" stroke-width="1.5"/><line x1="180" y1="226" x2="180" y2="212" stroke="#8a7c63" stroke-width="1.5"/><line x1="202" y1="226" x2="202" y2="212" stroke="#8a7c63" stroke-width="1.5"/><line x1="224" y1="226" x2="224" y2="212" stroke="#8a7c63" stroke-width="1.5"/><line x1="246" y1="226" x2="246" y2="212" stroke="#8a7c63" stroke-width="1.5"/><line x1="268" y1="226" x2="268" y2="212" stroke="#8a7c63" stroke-width="1.5"/><line x1="290" y1="226" x2="290" y2="212" stroke="#8a7c63" stroke-width="1.5"/><line x1="312" y1="226" x2="312" y2="212" stroke="#8a7c63" stroke-width="1.5"/><line x1="334" y1="226" x2="334" y2="212" stroke="#8a7c63" stroke-width="1.5"/><line x1="356" y1="226" x2="356" y2="212" stroke="#8a7c63" stroke-width="1.5"/><line x1="378" y1="226" x2="378" y2="212" stroke="#8a7c63" stroke-width="1.5"/><ellipse cx="210" cy="270" rx="44" ry="10" fill="none" stroke="#f3ead4" stroke-width="2"/><text x="203" y="275" font-size="14" font-weight="700" fill="#f3ead4" font-family="sans-serif">H</text><g transform="translate(40,250)"><rect x="0" y="6" width="26" height="8" rx="3" fill="#8f7a4e"/><rect x="5" y="1" width="13" height="7" rx="2" fill="#a68f5c"/><rect x="17" y="3" width="14" height="2.5" fill="#8f7a4e"/></g><g transform="translate(78,256)"><rect x="0" y="6" width="26" height="8" rx="3" fill="#8f7a4e"/><rect x="5" y="1" width="13" height="7" rx="2" fill="#a68f5c"/><rect x="17" y="3" width="14" height="2.5" fill="#8f7a4e"/></g><g transform="translate(300,252)"><rect x="0" y="6" width="26" height="8" rx="3" fill="#8f7a4e"/><rect x="5" y="1" width="13" height="7" rx="2" fill="#a68f5c"/><rect x="17" y="3" width="14" height="2.5" fill="#8f7a4e"/></g><g transform="translate(318,62)"><ellipse cx="0" cy="0" rx="26" ry="9" fill="#8f7a4e"/><rect x="18" y="-3" width="34" height="5" rx="2" fill="#8f7a4e"/><line x1="-30" y1="-12" x2="30" y2="-12" stroke="#5c5040" stroke-width="2"/><line x1="0" y1="-12" x2="0" y2="-8" stroke="#5c5040" stroke-width="2"/></g></svg>',
+    night: '<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sky3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b0c24"/><stop offset="1" stop-color="#2a2550"/></linearGradient><linearGradient id="cl1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b5383"/><stop offset="1" stop-color="#2e2850"/></linearGradient><linearGradient id="gnd3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3160"/><stop offset="1" stop-color="#1c1733"/></linearGradient></defs><rect width="400" height="300" fill="url(#sky3)"/><circle cx="316.6" cy="4.7" r="1.0" fill="#fff" opacity="0.85"/><circle cx="307.5" cy="106.2" r="1.0" fill="#fff" opacity="0.89"/><circle cx="326.8" cy="15.4" r="0.6" fill="#fff" opacity="0.99"/><circle cx="163.6" cy="0.0" r="0.8" fill="#fff" opacity="0.53"/><circle cx="24.9" cy="132.8" r="0.8" fill="#fff" opacity="0.64"/><circle cx="357.7" cy="71.0" r="0.6" fill="#fff" opacity="0.58"/><circle cx="191.8" cy="141.5" r="1.3" fill="#fff" opacity="0.62"/><circle cx="171.0" cy="57.0" r="0.8" fill="#fff" opacity="0.52"/><circle cx="337.7" cy="119.0" r="1.0" fill="#fff" opacity="0.59"/><circle cx="295.7" cy="56.0" r="1.3" fill="#fff" opacity="0.77"/><circle cx="174.1" cy="116.6" r="0.8" fill="#fff" opacity="0.77"/><circle cx="349.4" cy="74.0" r="1.3" fill="#fff" opacity="0.65"/><circle cx="380.5" cy="111.3" r="0.8" fill="#fff" opacity="0.46"/><circle cx="151.8" cy="72.8" r="0.8" fill="#fff" opacity="0.72"/><circle cx="326.3" cy="97.0" r="0.6" fill="#fff" opacity="0.86"/><circle cx="14.6" cy="68.4" r="1.3" fill="#fff" opacity="0.88"/><circle cx="205.3" cy="115.8" r="1.0" fill="#fff" opacity="0.84"/><circle cx="191.1" cy="137.2" r="0.8" fill="#fff" opacity="0.71"/><circle cx="212.3" cy="108.3" r="0.8" fill="#fff" opacity="0.86"/><circle cx="15.6" cy="140.0" r="1.0" fill="#fff" opacity="0.75"/><circle cx="36.5" cy="39.3" r="0.6" fill="#fff" opacity="0.55"/><circle cx="145.6" cy="33.1" r="1.0" fill="#fff" opacity="0.75"/><circle cx="220.0" cy="68.9" r="1.3" fill="#fff" opacity="0.42"/><circle cx="26.4" cy="27.0" r="1.3" fill="#fff" opacity="0.42"/><circle cx="111.2" cy="7.9" r="1.3" fill="#fff" opacity="0.65"/><circle cx="340.5" cy="137.0" r="0.8" fill="#fff" opacity="0.89"/><circle cx="108.8" cy="115.5" r="1.3" fill="#fff" opacity="0.43"/><circle cx="221.7" cy="59.7" r="0.8" fill="#fff" opacity="0.52"/><circle cx="147.9" cy="24.5" r="1.0" fill="#fff" opacity="0.43"/><circle cx="324.9" cy="83.6" r="0.6" fill="#fff" opacity="0.46"/><circle cx="175.7" cy="149.8" r="1.0" fill="#fff" opacity="0.71"/><circle cx="145.2" cy="38.9" r="0.8" fill="#fff" opacity="0.60"/><circle cx="43.0" cy="49.3" r="0.6" fill="#fff" opacity="0.42"/><circle cx="234.8" cy="105.6" r="0.8" fill="#fff" opacity="0.54"/><circle cx="207.2" cy="47.0" r="0.8" fill="#fff" opacity="0.71"/><circle cx="96.3" cy="121.7" r="0.6" fill="#fff" opacity="0.89"/><circle cx="390.3" cy="102.7" r="0.8" fill="#fff" opacity="0.64"/><circle cx="240.9" cy="22.3" r="1.3" fill="#fff" opacity="0.64"/><circle cx="99.1" cy="36.6" r="0.8" fill="#fff" opacity="0.98"/><circle cx="67.0" cy="23.2" r="1.0" fill="#fff" opacity="0.70"/><circle cx="231.9" cy="135.3" r="0.6" fill="#fff" opacity="0.98"/><circle cx="40.4" cy="135.7" r="1.3" fill="#fff" opacity="0.56"/><circle cx="96.6" cy="33.4" r="1.0" fill="#fff" opacity="0.50"/><circle cx="53.2" cy="81.3" r="1.3" fill="#fff" opacity="0.74"/><circle cx="150.8" cy="42.2" r="0.6" fill="#fff" opacity="0.48"/><circle cx="298.4" cy="22.9" r="1.3" fill="#fff" opacity="0.98"/><circle cx="217.5" cy="86.3" r="0.8" fill="#fff" opacity="0.71"/><circle cx="148.6" cy="136.0" r="0.8" fill="#fff" opacity="0.87"/><circle cx="372.4" cy="76.7" r="1.3" fill="#fff" opacity="0.91"/><circle cx="322.2" cy="61.2" r="1.0" fill="#fff" opacity="0.87"/><circle cx="349.5" cy="144.2" r="1.0" fill="#fff" opacity="0.89"/><circle cx="61.4" cy="127.6" r="1.0" fill="#fff" opacity="0.46"/><circle cx="5.0" cy="56.1" r="1.3" fill="#fff" opacity="0.59"/><circle cx="239.3" cy="12.1" r="1.3" fill="#fff" opacity="0.44"/><circle cx="43.3" cy="149.9" r="1.0" fill="#fff" opacity="0.99"/><circle cx="34.2" cy="9.9" r="1.0" fill="#fff" opacity="0.76"/><circle cx="282.8" cy="51.9" r="0.8" fill="#fff" opacity="0.64"/><circle cx="302.6" cy="86.0" r="0.8" fill="#fff" opacity="0.44"/><circle cx="339.8" cy="71.2" r="0.6" fill="#fff" opacity="0.70"/><circle cx="263.5" cy="5.1" r="1.0" fill="#fff" opacity="0.97"/><circle cx="198.6" cy="46.9" r="1.3" fill="#fff" opacity="0.80"/><circle cx="130.9" cy="60.6" r="0.8" fill="#fff" opacity="0.63"/><circle cx="131.9" cy="127.8" r="0.6" fill="#fff" opacity="0.80"/><circle cx="93.9" cy="115.2" r="1.3" fill="#fff" opacity="0.89"/><circle cx="160.7" cy="10.9" r="0.8" fill="#fff" opacity="0.57"/><circle cx="338.2" cy="96.7" r="0.6" fill="#fff" opacity="1.00"/><circle cx="19.6" cy="21.1" r="1.0" fill="#fff" opacity="0.41"/><circle cx="114.9" cy="88.6" r="0.8" fill="#fff" opacity="0.46"/><circle cx="244.7" cy="107.8" r="1.0" fill="#fff" opacity="0.68"/><circle cx="96.9" cy="126.0" r="1.3" fill="#fff" opacity="0.52"/><path d="M70 210 L90 120 L140 96 L210 104 L250 130 L300 112 L360 140 L400 130 V220 H70 Z" fill="url(#cl1)"/><g stroke="#7a70a6" stroke-width="1" opacity=".35"><path d="M110 140 L200 136 L240 150"/><path d="M100 170 L220 166 L300 172"/><path d="M290 150 L380 156"/></g><path d="M0 0 H40 L60 60 L48 120 L70 180 L86 240 H0 Z" fill="#2a2343"/><path d="M10 40 L30 90 L20 150" stroke="#463c6b" stroke-width="2" fill="none" opacity=".6"/><path d="M400 160 L370 190 L350 230 H400 Z" fill="#2f2850"/><rect y="225" width="400" height="75" fill="url(#gnd3)"/><g stroke="#544a80" stroke-width="1" opacity=".4"><path d="M0 245 Q200 238 400 248"/><path d="M0 268 Q200 262 400 272"/></g></svg>'
+  };
+  document.querySelectorAll('#bgs > div').forEach((d) => { d.innerHTML = BG_SVG[d.dataset.bg]; });
+  // 背景：通常時は共和国（FIRST HALF）／連邦（SECOND HALF）、右打ち中とクライマックスリーチは夜の荒野
+  function setBg(k) { document.querySelectorAll('#bgs > div').forEach((d) => d.classList.toggle('on', d.dataset.bg === k)); }
+  function autoBg() { setBg(st.bgOverride || (st.mode !== 'normal' ? 'night' : st.stage ? 'fed' : 'rep')); }
+  const ALLY_ORDER = ['shinigami', 'man', 'woman', 'man', 'woman'];
+
+  // ================= 遊技 =================
+  const S = E86.SPEC, O = E86.DEFAULT_OPTS;
+  const rng = Math.random;
+  let st, gen = 0;
+  function reset() {
+    fastForward();
+    ff = false;
+    spinTimers.forEach((t) => clearInterval(t));
+    $('reels').querySelectorAll('.reel').forEach((r) => r.classList.remove('spin', 'tenpai'));
+    st = { diff: 0, diffMin: 0, complete: false, rushPay: 0, rush: false, maxRush: 0, cur: 0, kn: 0, kres: [], ktotal: 0, kiriyaShow: false, mode: 'normal', balls: 0, invest: 0, spins: 0, allies: 5, enemies: 0, chain: 0, maxChain: 0,
+      first: 0, hits: 0, auto: false, log: [], queue: [], busy: false };
+    gen++;
+    for (let i = 0; i < 4; i++) st.queue.push(newItem());
+    $('banner').innerHTML = '';
+    renderHolds(null);
+    $('log').innerHTML = '';
+    $('msg').textContent = '';
+    $('flag').textContent = '';
+    $('result').classList.remove('on');
+    setReels([8, 6, 1], false);
+    render();
+  }
+  function log(text, big) {
+    const d = document.createElement('div');
+    d.innerHTML = '<span class="t">' + st.cur + '回転（総' + st.spins + '）</span>' + text;
+    if (big) d.className = 'big';
+    $('log').prepend(d);
+    while ($('log').children.length > 300) $('log').lastChild.remove();
+  }
+  function setReels(nums, hit) {
+    const r = $('reels').children;
+    for (let i = 0; i < 3; i++) { r[i].textContent = nums[i]; r[i].classList.toggle('hit', hit); }
+  }
+  function units(el, total, alive, cls) {
+    el.innerHTML = '';
+    for (let i = 0; i < total; i++) {
+      const u = document.createElement('div');
+      u.className = 'u ' + cls + (i < alive ? '' : ' dead') + (cls === 'ally' && i === alive - 1 ? ' front' : '');
+      u.appendChild(pic(cls === 'ally' ? ALLY_ORDER[i] : 'tank'));
+      el.appendChild(u);
+    }
+  }
+  function renderStats() {
+    const my = st.diff - st.diffMin;
+    $('sDiff').textContent = (st.diff > 0 ? '+' : '') + fmt(st.diff);
+    $('sMy').textContent = fmt(my);
+    $('sLeft').textContent = st.complete ? '作動済み' : fmt(Math.max(0, COMPLETE - my));
+    $('myRow').classList.toggle('near', !st.complete && my >= NEAR);
+    $('myRow').classList.toggle('done', st.complete);
+    const near = !st.complete && my >= NEAR;
+    if (near && !st.nearShown) { st.nearShown = true; log('コンプリートまで残り' + fmt(COMPLETE - my) + '発', true); }
+    $('cNotice').classList.toggle('on', near);
+    $('cLeft').textContent = fmt(Math.max(0, Math.ceil(COMPLETE - my)));
+    $('btnStep').disabled = st.complete || st.auto;
+    $('btnAuto').disabled = st.complete;
+    $('sInvest').textContent = fmt(st.invest) + '円';
+    $('sBalls').textContent = fmt(st.balls) + '玉';
+    const profit = st.balls * O.exchangeYen - st.invest;
+    $('sProfit').textContent = yen(profit);
+    $('sProfit').className = 'v ' + (profit > 0 ? 'plus' : profit < 0 ? 'minus' : '');
+    $('sSpins').textContent = fmt(st.spins);
+    $('sCur').textContent = fmt(st.cur);
+    $('modeSub').textContent = st.mode === 'normal' ? (st.stage ? 'SECOND HALF（ギアーデ連邦）' : 'FIRST HALF（サンマグノリア共和国）') : $('modeSub').textContent;
+    autoBg();
+  }
+  function render() {
+    syncFred();
+    const names = { normal: ['通常時', '左打ち'], challenge: ['CHALLENGE TO THE BATTLEFRONT', '右打ち・敵5機'], op86: ['Operation86', '右打ち・敵3機'],
+      kiriya: ['キリヤ血戦', '上乗せ特化・最大5戦'] };
+    $('modeName').textContent = names[st.mode][0];
+    $('modeName').className = 'name ' + st.mode;
+    $('modeSub').textContent = names[st.mode][1] + (st.chain > 0 ? '・' + st.chain + '連中' : '');
+    $('battle').classList.toggle('on', st.mode === 'challenge' || st.mode === 'op86');
+    $('kiriya').classList.toggle('on', st.mode === 'kiriya' || st.kiriyaShow);
+    const kv = st.mode === 'kiriya';
+    $('reels').style.display = kv ? 'none' : '';
+    $('holds').style.display = st.mode === 'normal' ? '' : 'none';
+    $('banner').style.display = st.mode === 'normal' ? '' : 'none';
+    document.querySelector('.counter').style.display = kv ? 'none' : '';
+    if (st.mode === 'kiriya' || st.kiriyaShow) renderKiriya();
+    if (st.mode === 'challenge' || st.mode === 'op86') {
+      units($('allies'), S.allies, st.allies, 'ally');
+      units($('enemies'), S.enemies[st.mode], st.enemies, 'enemy');
+    }
+    $('btnStep').textContent = st.mode === 'normal' ? '1回転' : st.mode === 'kiriya' ? (st.kn + 1) + '戦目へ' : 'JUDGEMENT入賞';
+    $('sInvest').textContent = fmt(st.invest) + '円';
+    $('sBalls').textContent = fmt(st.balls) + '玉';
+    const profit = st.balls * O.exchangeYen - st.invest;
+    $('sProfit').textContent = yen(profit);
+    $('sProfit').className = 'v ' + (profit > 0 ? 'plus' : profit < 0 ? 'minus' : '');
+    $('sSpins').textContent = fmt(st.spins);
+    $('sCur').textContent = fmt(st.cur);
+    $('sFirst').textContent = st.first;
+    $('sHits').textContent = st.hits;
+    $('sMaxChain').textContent = st.maxChain;
+    $('sMaxRush').textContent = fmt(st.maxRush);
+    renderStats();
+  }
+  function renderKiriya() {
+    const slots = [];
+    for (let n = 1; n <= S.kiriyaMaxBattles; n++) {
+      const r = st.kres[n - 1];
+      if (r) slots.push('<div class="ks ' + (r.win ? 'win' : 'lose') + '">' + n + '戦目<b>' + (r.win ? '+' + fmt(r.add) : '敗北') + '</b></div>');
+      else if (st.mode === 'kiriya' && n === st.kn + 1) slots.push('<div class="ks now">' + n + '戦目<b>' + (n === 1 ? '勝利保証' : '勝率70%') + '</b></div>');
+      else slots.push('<div class="ks">' + n + '戦目<b>―</b></div>');
+    }
+    $('kslots').innerHTML = slots.join('');
+    const last = st.kres[st.kres.length - 1];
+    const ended = st.mode !== 'kiriya';
+    const next = Math.min(st.kn + 1, S.kiriyaMaxBattles);
+    $('vsRound').textContent = ended ? (last && last.win ? '完全撃破' : st.kn + '戦目で終了') : next + '戦目';
+    $('vsOdds').textContent = ended ? '合計 ' + fmt(st.ktotal) + '個' : next === 1 ? '勝利保証' : '勝率70%';
+    $('vsMe').classList.toggle('down', !!(ended && last && !last.win));
+    $('vsFoe').classList.toggle('down', !!(ended && last && last.win));
+    $('ktotal').textContent = fmt(st.ktotal);
+  }
+  function rate() { return Math.max(12.5, Number($('pRate').value) || 18); }
+  function randReels() {
+    const a = 1 + Math.floor(rng() * 9), b = 1 + Math.floor(rng() * 9);
+    let c = 1 + Math.floor(rng() * 9);
+    if (a === b && b === c) c = (c % 9) + 1;
+    return [a, b, c];
+  }
+  // 差玉とMY（最も凹んだ所からの最大差玉）。MYが95,000発でコンプリート
+  const COMPLETE = 95000, NEAR = 90000;
+  function addBalls(n) {
+    let add = n;
+    if (n > 0 && st.diff + n - st.diffMin >= COMPLETE) add = st.diffMin + COMPLETE - st.diff; // 上限を超えた分は出ない
+    st.balls += add;
+    st.diff += add;
+    if (st.diff < st.diffMin) st.diffMin = st.diff;
+    if (!st.complete && st.diff - st.diffMin >= COMPLETE) triggerComplete();
+  }
+  function triggerComplete() {
+    st.complete = true;
+    setAuto(false);
+    fastForward();
+    log('コンプリート機能作動：MY ' + fmt(COMPLETE) + '発で遊技終了', true);
+    $('completeInfo').textContent = '総回転 ' + fmt(st.spins) + '・初当り ' + st.first + '回・大当り ' + st.hits + '回・収支 ' + yen(st.balls * O.exchangeYen - st.invest);
+    setTimeout(() => $('complete').classList.add('on'), 600);
+  }
+  $('completeReset').addEventListener('click', () => { $('complete').classList.remove('on'); reset(); });
+  $('completeClose').addEventListener('click', (e) => { e.preventDefault(); $('complete').classList.remove('on'); });
+  function award(payout, label) {
+    st.rushPay += payout;
+    st.hits++;
+    st.chain++;
+    st.maxChain = Math.max(st.maxChain, st.chain);
+    addBalls(payout * O.roundRetention);
+  }
+  function enterBattle(mode) {
+    st.rush = true;
+    if (mode === 'op86') st.lt = true;
+    st.mode = mode;
+    st.allies = S.allies;
+    st.enemies = S.enemies[mode];
+  }
+  function endChain() {
+    if (st.chain > 0) log('一連終了：' + st.chain + '連・獲得 ' + fmt(st.rushPay) + '個', st.rush);
+    if (st.rush) {
+      $('rHead').textContent = st.lt ? 'RUSH終了' : '突破チャレンジ失敗';
+      $('rPay').textContent = fmt(st.rushPay) + '個';
+      $('rSub').textContent = st.chain + '連・実獲得 約' + fmt(st.rushPay * O.roundRetention) + '個（初当り含む）';
+      $('result').classList.add('on');
+      st.justEnded = true;
+      st.maxRush = Math.max(st.maxRush, st.rushPay);
+    }
+    st.chain = 0;
+    st.rushPay = 0;
+    st.rush = false;
+    st.lt = false;
+    st.mode = 'normal';
+  }
+  function densupHit(viaLJ) {
+    const b = E86.drawDensupBonus(rng, false);
+    award(b.payout);
+    log((viaLJ ? 'LAST JUDGE成功！ ' : '敵部隊殲滅！ ') + b.label + ' ' + fmt(b.payout) + '個' + (b.kiriyaStart ? ' → キリヤ血戦突入！' : ''), true);
+    if (b.kiriyaStart) {
+      st.mode = 'kiriya'; st.kn = 0; st.kres = []; st.ktotal = b.payout; st.kiriyaShow = false;
+      $('msg').textContent = 'キリヤ血戦突入！';
+      if (cutinsOn()) {
+        const busy = $('cutin').classList.contains('on');
+        setTimeout(() => cutin('kintro', 'kiriya', 'キリヤ血戦', '上乗せ特化・最大5戦'), busy ? 900 : 0);
+      }
+      st.lastFlag = 'kiriya';
+    } else {
+      $('msg').textContent = b.label;
+      enterBattle('op86');
+    }
+    return true;
+  }
+  // キリヤ血戦を1戦進める
+  function kiriyaStep() {
+    const k = E86.drawKiriyaBattle(rng, st.kn + 1);
+    st.kn = k.n;
+    st.kres.push(k);
+    $('flag').textContent = '';
+    if (k.win) {
+      addBalls(k.add * O.roundRetention);
+      st.ktotal += k.add;
+      st.rushPay += k.add;
+      log('キリヤ血戦 ' + k.n + '戦目：勝利 +' + fmt(k.add) + '個', true);
+      $('msg').textContent = k.n + '戦目 勝利！ +' + fmt(k.add) + '個';
+      if (cutinsOn()) {
+        if (k.n === S.kiriyaMaxBattles) {
+          cutin('kfull', 'shinigami', '完全撃破', '+' + fmt(k.add) + '個　合計 ' + fmt(st.ktotal) + '個');
+          setTimeout(openMovie, 1600);
+        }
+        else cutin('kwin', 'shinigami', '勝利！', k.n + '戦目　+' + fmt(k.add) + '個');
+      }
+    } else {
+      log('キリヤ血戦 ' + k.n + '戦目：敗北');
+      $('msg').textContent = k.n + '戦目 敗北…';
+      if (cutinsOn()) cutin('klose', 'kiriya', '敗北…', k.n + '戦目　キリヤの勝利');
+    }
+    st.lastFlag = 'kiriya';
+    if (k.last) {
+      log('キリヤ血戦終了：合計 ' + fmt(st.ktotal) + '個（' + st.kres.filter((x) => x.win).length + '勝）', true);
+      if (k.win && k.n === S.kiriyaMaxBattles) $('msg').textContent = '完全撃破！ +' + fmt(k.add) + '個　合計' + fmt(st.ktotal) + '個';
+      st.kiriyaShow = true;
+      enterBattle('op86');
+    }
+  }
+  // ===== 通常時の演出 =====
+  const FX = E86FX;
+  const HOLD_NAME = { blue: '青', green: '緑', red: '赤', gold: '金', rainbow: '虹' };
+  function newItem() {
+    const hit = rng() < S.normalProb ? E86.drawHeso(rng) : null;
+    const plan = FX.plan(rng, hit);
+    // 色付き保留の35%は入賞時から色が見える（先読み）。残りは後から保留変化
+    const shown = plan.hold !== 'white' && rng() < 0.35 ? plan.hold : 'white';
+    const saki = FX.sakibare(rng, sakiMode(), plan);
+    return { hit, plan, shown, saki, gear: FX.gear(rng, $('pGear').value, plan) };
+  }
+  function sakiMode() { return ($('pSaki') && $('pSaki').value) || 'off'; }
+  try { const v = localStorage.getItem('e86.saki'); if (v) $('pSaki').value = v; const g = localStorage.getItem('e86.gear'); if (g) $('pGear').value = g; } catch (e) {}
+  $('pGear').addEventListener('change', () => { try { localStorage.setItem('e86.gear', $('pGear').value); } catch (e) {} });
+  // ギアバイブ：画面を激しく揺らし、対応端末（Android等）では本体も振動させる
+  async function gearFx(W) {
+    const el = $('gearfx'), panel = $('playPanel');
+    el.classList.add('on'); panel.classList.add('gshake');
+    try { if (navigator.vibrate) navigator.vibrate([120, 40, 120, 40, 120, 40, 400]); } catch (e) {}
+    try { await W(1300); } finally { el.classList.remove('on'); panel.classList.remove('gshake'); }
+  }
+  $('pSaki').addEventListener('change', () => { try { localStorage.setItem('e86.saki', $('pSaki').value); } catch (e) {} });
+  // 効果音（「音を出す」をONにしたときだけ鳴らす）
+  const SOUNDS = { sakibare: 'sound/sakibare.mp3' };
+  const audioCache = {};
+  // ブラウザで合成する先バレ音（録音を解析：約990Hzの5連パルス → 1000→2090Hzへ上昇 → 2090Hzを伸ばして減衰、下で低音が下降）
+  function synthSakibare(c) {
+    // 録音の解析結果に合わせて組み立て
+    //  A 0.15-0.70秒：990Hzの持続音（奇数倍音あり）＋約85ms間隔の低音キック7発（170→110Hz）
+    //  B 0.70-1.75秒：高音 1000→1900Hz 上昇（32Hzの細かい揺れ）＋主役の低音 500→150Hz 下降
+    //  C 1.75-2.95秒：2094Hzを伸ばす（3倍音付き）＋110→75Hzの低いうなり
+    const A = 0.145, B = 0.70, C = 1.75, END = 2.95;
+    const out = c.createGain(); out.gain.value = 0.55;
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+    out.connect(comp); comp.connect(c.destination);
+    const osc = (type, f) => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; return o; };
+    const gain = (v = 0) => { const g = c.createGain(); g.gain.value = v; return g; };
+    const lowpass = (f) => { const b = c.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = f; b.Q.value = 0.5; return b; };
+    // ---- 高音（A〜C通し）：矩形波をローパスして3倍音を残す
+    const hi = osc('square', 990), hiLp = lowpass(3600), hiG = gain();
+    hi.connect(hiLp); hiLp.connect(hiG); hiG.connect(out);
+    hi.frequency.setValueAtTime(990, A);
+    hi.frequency.setValueAtTime(1000, B);
+    hi.frequency.exponentialRampToValueAtTime(1900, C - 0.05);
+    hi.frequency.linearRampToValueAtTime(2094, C + 0.05);
+    const vib = osc('sine', 32), vibG = gain(0);
+    vib.connect(vibG); vibG.connect(hi.frequency);
+    vibG.gain.setValueAtTime(0, A); vibG.gain.setValueAtTime(28, B); vibG.gain.linearRampToValueAtTime(8, C); vibG.gain.linearRampToValueAtTime(4, END);
+    hiG.gain.setValueAtTime(0.0001, A - 0.01);
+    hiG.gain.linearRampToValueAtTime(0.25, A + 0.02);
+    // Aの間：キックの瞬間に少し沈み（ダッキング）、拍の中ほどで明るくなる（3倍音が開く）
+    const KICK = 0.083;
+    for (let k = 0; k < 7; k++) {
+      const t = A + k * KICK;
+      hiG.gain.setValueAtTime(0.16, t); hiG.gain.linearRampToValueAtTime(0.26, t + 0.03);
+      hiLp.frequency.setValueAtTime(1300, t); hiLp.frequency.linearRampToValueAtTime(4200, t + 0.045); hiLp.frequency.linearRampToValueAtTime(1500, t + KICK - 0.002);
+    }
+    hiLp.frequency.setValueAtTime(3600, A + 7 * KICK);
+    hiG.gain.linearRampToValueAtTime(0.18, B + 0.05);
+    hiG.gain.linearRampToValueAtTime(0.06, 1.45);
+    hiG.gain.linearRampToValueAtTime(0.09, C);
+    hiG.gain.linearRampToValueAtTime(0.16, 2.3);
+    hiG.gain.linearRampToValueAtTime(0.22, END - 0.15);
+    hiG.gain.exponentialRampToValueAtTime(0.0001, END);
+    hi.start(A); vib.start(A); hi.stop(END + 0.02); vib.stop(END + 0.02);
+    // ---- A：低音キック（450Hzから一気に150Hzへ落ちるアタック付き）
+    for (let k = 0; k < 7; k++) {
+      const t = A + k * KICK, o = osc('sine', 450), g = gain();
+      o.frequency.setValueAtTime(450, t); o.frequency.exponentialRampToValueAtTime(150, t + 0.03); o.frequency.exponentialRampToValueAtTime(120, t + 0.08);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.9, t + 0.003); g.gain.exponentialRampToValueAtTime(0.45, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.09);
+    }
+    // ---- A：キックの下に敷く低い持続音
+    const bed = osc('sine', 125), bedG = gain();
+    bed.connect(bedG); bedG.connect(out);
+    bedG.gain.setValueAtTime(0.0001, A); bedG.gain.linearRampToValueAtTime(0.09, A + 0.02); bedG.gain.setValueAtTime(0.09, B - 0.05); bedG.gain.linearRampToValueAtTime(0.0001, B + 0.05);
+    bed.start(A); bed.stop(B + 0.06);
+    // ---- B：主役の下降する低音（三角波で少し倍音）
+    const lo = osc('triangle', 500), loLp = lowpass(900), loG = gain();
+    lo.connect(loLp); loLp.connect(loG); loG.connect(out);
+    lo.frequency.setValueAtTime(500, B);
+    lo.frequency.exponentialRampToValueAtTime(150, C);
+    lo.frequency.exponentialRampToValueAtTime(110, C + 0.3);
+    lo.frequency.exponentialRampToValueAtTime(75, END);
+    loG.gain.setValueAtTime(0.0001, B);
+    loG.gain.linearRampToValueAtTime(0.04, B + 0.1);
+    loG.gain.linearRampToValueAtTime(0.25, 1.05);
+    loG.gain.linearRampToValueAtTime(0.75, 1.25);
+    loG.gain.linearRampToValueAtTime(0.7, C);
+    loG.gain.linearRampToValueAtTime(0.32, 2.2);
+    loG.gain.linearRampToValueAtTime(0.22, END - 0.1);
+    loG.gain.exponentialRampToValueAtTime(0.0001, END);
+    lo.start(B); lo.stop(END + 0.02);
+    // ---- C：うなり（145Hz）
+    const hum = osc('sine', 145), humG = gain();
+    hum.connect(humG); humG.connect(out);
+    humG.gain.setValueAtTime(0.0001, C); humG.gain.linearRampToValueAtTime(0.18, C + 0.3); humG.gain.exponentialRampToValueAtTime(0.0001, END);
+    hum.start(C); hum.stop(END + 0.02);
+  }
+  // 合成音は起動時に音声ファイル（WAV）へ書き出し、録音と同じ <audio> で鳴らす
+  // （iPhoneはマナーモード中、Web Audioの音を鳴らさないため）
+  function toWav(buf) {
+    const ch = buf.getChannelData(0), n = ch.length, sr = buf.sampleRate;
+    const dv = new DataView(new ArrayBuffer(44 + n * 2));
+    const w = (o, t) => { for (let i = 0; i < t.length; i++) dv.setUint8(o + i, t.charCodeAt(i)); };
+    w(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+    w(36, 'data'); dv.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) { const v = Math.max(-1, Math.min(1, ch[i])); dv.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true); }
+    return new Blob([dv], { type: 'audio/wav' });
+  }
+  (async () => {
+    try {
+      const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!OC) return;
+      const sr = 44100, c = new OC(1, Math.round(sr * 3.1), sr);
+      synthSakibare(c);
+      const buf = await c.startRendering();
+      SOUNDS.synth = URL.createObjectURL(toWav(buf));
+    } catch (e) {}
+  })();
+  function sound(name) {
+    if (!$('pSound').checked) return;
+    if (name === 'sakibare' && $('pSnd').value === 'synth') name = 'synth';
+    if (!SOUNDS[name]) return;
+    try {
+      const a = audioCache[name] || (audioCache[name] = new Audio(SOUNDS[name]));
+      a.currentTime = 0;
+      const pr = a.play();
+      if (pr && pr.catch) pr.catch(() => {});
+    } catch (e) {}
+  }
+  try { $('pSound').checked = localStorage.getItem('e86.sound') === '1'; } catch (e) {}
+  $('pSound').addEventListener('change', () => {
+    try { localStorage.setItem('e86.sound', $('pSound').checked ? '1' : '0'); } catch (e) {}
+    if ($('pSound').checked) {
+      // 最初のタップで両方の音を読み込んでおく（スマホの自動再生制限対策）
+      for (const k of ['sakibare', 'synth']) if (SOUNDS[k]) { const a = audioCache[k] || (audioCache[k] = new Audio(SOUNDS[k])); a.load(); }
+    }
+  });
+  try { const v = localStorage.getItem('e86.snd'); if (v) $('pSnd').value = v; } catch (e) {}
+  // 録音ファイルは非公開版にだけ置く。見つからなければ「録音」を選べなくして合成音にする
+  fetch(SOUNDS.sakibare, { method: 'HEAD' }).then((r) => { if (!r.ok) throw new Error(); }).catch(() => {
+    delete SOUNDS.sakibare;
+    const o = $('pSnd').querySelector('option[value="rec"]'); if (o) o.remove();
+    $('pSnd').value = 'synth';
+  });
+  // 選び直すとその音を1回鳴らす（聴き比べ用）
+  $('pSnd').addEventListener('change', () => {
+    try { localStorage.setItem('e86.snd', $('pSnd').value); } catch (e) {}
+    const was = $('pSound').checked; $('pSound').checked = true; sound('sakibare'); $('pSound').checked = was;
+  });
+  const ENTRY_MODES = ['m86', 'shin', 'duo'];
+  // 入賞時に告知した保留には白い縁を付ける
+  function sbCls(q) { return q && q.saki && ENTRY_MODES.includes(q.saki.mode) ? ' sb' : ''; }
+  async function flashFx(cls, text, W, ms) {
+    const el = $('rflash');
+    el.className = 'rflash ' + cls;
+    void el.offsetWidth;
+    el.className = 'rflash go ' + cls;
+    el.querySelector('span').textContent = text;
+    await W(ms);
+  }
+  const COLOR_JP = { blue: '青', green: '緑', purple: '紫', red: '赤', rainbow: '虹' };
+  // 保留入賞時の告知
+  async function entryAnnounce(sk, W) {
+    if (sk.mode === 'm86') { sound('sakibare'); await flashFx('m86', 'レギンレイヴフラッシュ', W, 800); }
+    else if (sk.mode === 'shin' || sk.mode === 'duo') {
+      cutin('yokoku', 'shinigami', 'シン', 'チャンスだ（1段階目）', 950 * speedFactor());
+      await W(1000);
+    }
+  }
+  // 当該変動での告知
+  async function turnAnnounce(sk, W) {
+    if (sk.pat === 's1' || sk.mode === 'm86' || sk.mode === 'fred') return;
+    if (sk.mode === 'shin' || sk.mode === 'duo') { sound('sakibare'); await flashFx('shin', '先フラ！（2段階目）', W, 800); }
+    else if (sk.mode === 'lena') sound('sakibare');
+    if (sk.mode === 'lena' || sk.mode === 'duo') await flashFx(sk.pat, COLOR_JP[sk.pat] + 'フラッシュ', W, 1300);
+  }
+  // フレデリカボタン：保留内にチャンス変動があれば先フラ
+  let fredBusy = false;
+  $('btnFred').addEventListener('click', async () => {
+    if (fredBusy || st.mode !== 'normal') return;
+    fredBusy = true;
+    const W = (ms) => new Promise((r) => setTimeout(r, ms));
+    const targets = st.queue.filter((q) => q.saki && q.saki.mode === 'fred' && !q.fredShown);
+    targets.forEach((q) => { q.fredShown = true; });
+    if (targets.length) sound('sakibare');
+    if (targets.some((q) => q.saki.pat === 'fp')) {
+      cutin('fredc', 'frederica', 'フレデリカ', '保留内にチャンス！', 900);
+      await W(1000);
+      cutin('fredp', 'frederica', 'プレミアム！', '大当り濃厚', 1500);
+      await flashFx('rainbow', '', W, 1300);
+    } else if (targets.length) {
+      cutin('fredc', 'frederica', 'フレデリカ', '保留内にチャンス！', 1000);
+      await W(1000);
+    }
+    else { const b = $('banner'); if (!st.busy) banner('フレデリカ：……', 'reach'); await W(500); if (!st.busy) banner('', ''); }
+    fredBusy = false;
+  });
+  function syncFred() { $('btnFred').classList.toggle('on', sakiMode() === 'fred' && st && st.mode === 'normal'); }
+  $('pSaki').addEventListener('change', syncFred);
+  function renderHolds(cur) {
+    const hc = $('hCur');
+    hc.className = 'hd cur' + (cur && cur.shown !== 'white' ? ' ' + cur.shown : '') + (cur ? '' : ' none') + sbCls(cur);
+    hc.style.visibility = cur ? '' : 'hidden';
+    const ds = $('holds').querySelectorAll('.hd:not(.cur)');
+    ds.forEach((d, i) => { const q = st.queue[i]; d.className = 'hd' + (q && q.shown !== 'white' ? ' ' + q.shown : '') + sbCls(q); });
+  }
+  function holdPop(el, color) { el.classList.remove('chg'); void el.offsetWidth; el.className = el.className.replace(/ (blue|green|red|gold|rainbow)/g, '') + ' ' + color + ' chg'; }
+  function banner(text, cls) { $('banner').innerHTML = text ? '<span class="' + cls + '">' + text + '</span>' : ''; }
+  // 早送り可能な待ち
+  let ff = false;
+  const waiters = new Set();
+  function sleep(ms) {
+    if (ff || ms <= 0) return Promise.resolve();
+    return new Promise((res) => {
+      const done = () => { clearTimeout(t); waiters.delete(done); res(); };
+      const t = setTimeout(done, ms);
+      waiters.add(done);
+    });
+  }
+  function fastForward() { ff = true; for (const d of [...waiters]) d(); }
+  function speedFactor() { if (!st.auto) return 1; return [1, 1.2, 1, 0.6, 0.3, 0][Number($('pSpeed').value)]; }
+  function animOn() { return !(st.auto && Number($('pSpeed').value) >= 5); }
+  // 図柄の回転
+  const spinTimers = [null, null, null];
+  function spinReel(i) {
+    const el = $('reels').children[i];
+    el.classList.add('spin'); el.classList.remove('hit', 'tenpai');
+    clearInterval(spinTimers[i]);
+    spinTimers[i] = setInterval(() => { el.textContent = 1 + Math.floor(Math.random() * 9); }, 55);
+  }
+  function stopReel(i, n, cls) {
+    clearInterval(spinTimers[i]);
+    const el = $('reels').children[i];
+    el.classList.remove('spin');
+    el.textContent = n;
+    if (cls) el.classList.add(cls);
+  }
+  // 図柄法則：3揃いはRUSH（突破チャレンジ）以上、7テンパイはRUSH確定、8・6テンパイはチャンス
+  const CHANCE = (n) => (n === 8 || n === 6);
+  function pickW(pool, w) {
+    const tot = pool.reduce((s, n) => s + w(n), 0);
+    let r = rng() * tot;
+    for (const n of pool) { r -= w(n); if (r < 0) return n; }
+    return pool[pool.length - 1];
+  }
+  function finalReels(item) {
+    if (item.hit) {
+      const h = item.hit;
+      const pool = h.id === 'PREMIUM' ? [7] : h.next === 'normal' ? [1, 2, 4, 5, 6, 8, 9] : [1, 2, 3, 4, 5, 6, 7, 8, 9]; // 通常行きは3・7で揃わない
+      const n = pickW(pool, (x) => (CHANCE(x) ? 3 : 1));
+      return [n, n, n];
+    }
+    if (item.plan.reach) {
+      const L = pickW([1, 2, 3, 4, 5, 6, 8, 9], (x) => (CHANCE(x) ? 0.5 : 1)); // 7はテンパイさせない
+      const M = rng() < 0.5 ? (L % 9) + 1 : ((L + 7) % 9) + 1; // 1つ前後にずれてハズレ
+      return [L, M, L];
+    }
+    const L = 1 + Math.floor(rng() * 9);
+    let R = 1 + Math.floor(rng() * 9);
+    if (R === L) R = (R % 9) + 1;
+    return [L, 1 + Math.floor(rng() * 9), R];
+  }
+  async function playSpin(item, fin, entered) {
+    const f = speedFactor();
+    const myGen = gen;
+    const W = async (ms) => { if (gen !== myGen) throw new Error('abort'); await sleep(ms * f); if (gen !== myGen) throw new Error('abort'); };
+    const p = item.plan;
+    banner('', '');
+    const rf = st.forceRegin; st.forceRegin = null;
+    if (rf) { await entryAnnounce(rf, W); await turnAnnounce(rf, W); }
+    else {
+      if (entered && entered.saki) await entryAnnounce(entered.saki, W);
+      if (item.saki) await turnAnnounce(item.saki, W);
+    }
+    [0, 1, 2].forEach(spinReel);
+    // 当該保留の保留変化
+    if (item.shown === 'white' && p.hold !== 'white') {
+      await W(250);
+      item.shown = p.hold;
+      holdPop($('hCur'), p.hold);
+      banner('保留変化！ ' + HOLD_NAME[p.hold] + '保留', 'holdchg');
+      await W(700);
+    }
+    if (p.reach === 'zenkaiten') {
+      await W(300);
+      banner('全回転リーチ', 'zenkaiten');
+      await W(2200);
+      [0, 1, 2].forEach((i) => stopReel(i, fin[i], 'hit'));
+      await W(700);
+      return;
+    }
+    // 予告
+    if (p.yokoku.includes('shinigami')) {
+      await W(200);
+      if (p.ichigeki) cutin('ichiY', 'shinigami', '我らが死神', '一撃パターン', 1300 * f);
+      else cutin('yokoku', 'shinigami', '我らが死神予告', 'PUSH × 3', 1100 * f);
+      await W(1300);
+    }
+    if (p.yokoku.includes('shinren')) {
+      await W(150);
+      cutin('duo', ['man', 'operator'], 'シン＆レーナ', '予告', 1100 * f);
+      await W(1250);
+    }
+    if (gen !== myGen) return;
+    await W(350);
+    stopReel(0, fin[0]);
+    await W(250);
+    stopReel(2, fin[2]);
+    if (!p.reach) { await W(200); stopReel(1, fin[1]); return; }
+    $('reels').children[0].classList.add('tenpai');
+    $('reels').children[2].classList.add('tenpai');
+    banner('リーチ！', 'reach');
+    await W(800);
+    if (item.gear) await gearFx(W);
+    const foe = st.stage === 0 ? 'repfoe' : 'kiriya'; // クライマックスの敵：共和国 / 連邦
+    async function scenario(t) { banner('シナリオリーチ', 'scenario'); await W(t); }
+    async function battle(t) {
+      banner('バトルリーチ', 'battle');
+      cutin('battle', ['man', 'tank'], 'バトル', '', 900 * f);
+      await W(1000);
+      if (p.heroine) { cutin('heroine', 'operator', 'ヒロイン登場！', '', 1200 * f); await W(1300); }
+      await W(t);
+    }
+    switch (p.reach) {
+      case 'normal': await W(900); break;
+      case 'wasure': banner('忘れませんリーチ', 'wasure'); await W(1700); break;
+      case 'scenario': await scenario(2000); break;
+      case 'battle': await battle(900); break;
+      case 'climax':
+        if (p.via === 'battle') await battle(300); else await scenario(1100);
+        st.bgOverride = 'night'; autoBg();
+        cutin('climax', ['shinigami', foe], 'クライマックス', st.stage === 0 ? 'FIRST HALF 決戦' : 'SECOND HALF 決戦', 1500 * f);
+        await W(1600);
+        banner('クライマックスリーチ', 'climax');
+        await W(1800);
+        // 決着
+        if (item.hit) cutin('kwin', 'shinigami', '撃破！', '', 1000 * f);
+        else cutin('klose', foe, '敗北…', '', 1000 * f);
+        await W(1000);
+        st.bgOverride = null;
+        break;
+    }
+    if (gen !== myGen) return;
+    stopReel(1, fin[1], item.hit ? 'hit' : '');
+    if (item.hit) { $('reels').children[0].classList.add('hit'); $('reels').children[2].classList.add('hit'); }
+    else { banner('', ''); $('reels').children[0].classList.remove('tenpai'); $('reels').children[2].classList.remove('tenpai'); }
+    await W(item.hit ? 700 : 300);
+  }
+  async function normalSpin() {
+    const cost = S.ballsPer1000 / rate();
+    while (st.balls < cost) { st.invest += 1000; st.balls += S.ballsPer1000; }
+    st.balls -= cost;
+    st.diff -= cost; if (st.diff < st.diffMin) st.diffMin = st.diff;
+    st.spins++;
+    st.cur++;
+    st.stage = Math.floor(st.spins / 100) % 2;
+    $('result').classList.remove('on');
+    st.kiriyaShow = false;
+    $('flag').textContent = '';
+    $('msg').textContent = '';
+    const item = st.queue.shift();
+    st.queue.push(newItem());
+    // 保留中の先読み変化
+    const ds = $('holds').querySelectorAll('.hd:not(.cur)');
+    const anim = animOn();
+    renderHolds(item);
+    st.queue.forEach((q, i) => {
+      if (q.shown === 'white' && q.plan.hold !== 'white' && rng() < 0.25) { q.shown = q.plan.hold; if (anim) holdPop(ds[i], q.shown); }
+    });
+    renderStats();
+    const fin = finalReels(item);
+    const myGen = gen;
+    if (anim) {
+      try { await playSpin(item, fin, st.queue[st.queue.length - 1]); } catch (e) { return false; } finally { if (st) { st.bgOverride = null; } }
+      ff = false;
+    }
+    if (gen !== myGen) return false;
+    if (!anim) { item.shown = item.plan.hold; setReels(fin, !!item.hit); banner('', ''); }
+    if (item.hit) {
+      const h = item.hit;
+      st.first++;
+      award(h.payout);
+      setReels(fin, true);
+      log('初当り！ ' + h.label + ' ' + fmt(h.payout) + '個' + (item.plan.reach ? '（' + (FX.reachName(item.plan.reach) || '全回転') + '）' : ''), true);
+      $('msg').textContent = h.label;
+      banner('', '');
+      st.cur = 0;
+      if (h.next === 'normal') endChain();
+      else enterBattle(h.next);
+      return true;
+    }
+    return false;
+  }
+  // 演出デモ：次の変動を指定の演出に差し替える
+  const DEMOS = [
+    ['全回転（PREMIUM）', 'PREMIUM', { reach: 'zenkaiten', hold: 'rainbow' }],
+    ['クライマックス 当り', '86A', { reach: 'climax', via: 'scenario', hold: 'red', yokoku: ['shinren'] }],
+    ['クライマックス ハズレ', null, { reach: 'climax', via: 'battle', hold: 'white' }],
+    ['バトル＋ヒロイン 当り', '86A', { reach: 'battle', heroine: true, hold: 'gold' }],
+    ['死神予告（一撃）当り', '86A', { reach: 'scenario', yokoku: ['shinigami'], ichigeki: true, hold: 'white' }],
+    ['死神予告 ハズレ', null, { reach: 'scenario', yokoku: ['shinigami'], hold: 'green' }],
+    ['忘れませんリーチ', null, { reach: 'wasure', hold: 'blue' }],
+    ['ノーマルリーチ', null, { reach: 'normal', hold: 'white' }],
+    ['先バレ シン＆レーナ 赤 当り', '86A', { reach: 'climax', via: 'battle', hold: 'red' }, { mode: 'duo', pat: 'red' }],
+    ['先バレ レーナ 青 ハズレ', null, { reach: 'battle', hold: 'white' }, { mode: 'lena', pat: 'blue' }],
+    ['先バレ 86MODE ハズレ', null, { reach: 'scenario', hold: 'white' }, { mode: 'm86', pat: 'flash' }],
+    ['ギアバイブ 当り', '86A', { reach: 'battle', hold: 'white' }, 'gear'],
+    ['MYを94,000にする（コンプリート確認用）', null, null, 'my'],
+    ['フレデリカ プレミアム（保留に仕込む）', '86A', { reach: 'climax', via: 'scenario', hold: 'white' }, 'fred'],
+  ];
+  $('demos').innerHTML = DEMOS.map((d, i) => '<button data-i="' + i + '">' + d[0] + '</button>').join('');
+  $('demos').addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b || st.busy || st.auto || st.mode !== 'normal') return;
+    const [, hitId, ov, rf] = DEMOS[Number(b.dataset.i)];
+    if (rf === 'my') {
+      st.diffMin = st.diff - 94000;
+      log('デモ：MYを94,000に設定');
+      renderStats();
+      return;
+    }
+    if (rf === 'fred') {
+      const hit = S.heso.find((h) => h.id === hitId);
+      const plan = Object.assign({ hit, reach: null, hold: 'white', yokoku: [], ichigeki: false, heroine: false, via: null }, ov, { hit });
+      st.queue[2] = { hit, plan, shown: 'white', saki: { mode: 'fred', pat: 'fp' } };
+      $('pSaki').value = 'fred'; syncFred();
+      $('playPanel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      banner('3つ目の保留に仕込みました。フレデリカボタンを押してください', 'reach');
+      return;
+    }
+    st.forceRegin = rf && rf !== 'gear' ? rf : null;
+    const hit = hitId ? S.heso.find((h) => h.id === hitId) : null;
+    const plan = Object.assign({ hit, reach: null, hold: 'white', yokoku: [], ichigeki: false, heroine: false, via: null }, ov, { hit });
+    st.queue[0] = { hit, plan, shown: 'white', saki: null, gear: rf === 'gear' };
+    $('playPanel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('btnStep').click();
+  });
+  // 1ステップ進める。初当りなら true を返す
+  async function step() {
+    if (st.complete) return false;
+    if (st.mode === 'normal') return normalSpin();
+    if (st.mode === 'kiriya') { kiriyaStep(); return false; }
+    // バトル：JUDGEMENT入賞1回
+    st.kiriyaShow = false;
+    addBalls(O.densupNetPerEntry);
+    const f = E86.drawFlag(rng);
+    const fl = $('flag');
+    fl.className = 'flag ' + f;
+    $('msg').textContent = '';
+    const front = ALLY_ORDER[st.allies - 1];
+    const show = cutinsOn();
+    if (f === 'ichigeki') {
+      fl.textContent = '一撃フラグ！ 敵部隊殲滅';
+      if (show) cutin('ichigeki', 'shinigami', '一撃', '敵 ' + st.enemies + '機 一斉撃破');
+      st.enemies = 0;
+    } else if (f === 'attack') {
+      fl.textContent = '攻撃フラグ：敵1機撃破';
+      if (show) cutin('attack', front, '攻撃！');
+      st.enemies--;
+    } else if (f === 'hit') {
+      fl.textContent = '被弾フラグ：味方1人離脱';
+      if (show) cutin('hit', 'tank', '被弾！');
+      st.allies--;
+    } else fl.textContent = '―';
+    st.lastFlag = f;
+    if (st.enemies === 0) { setReels([8, 6, 8], true); densupHit(false); }
+    else if (st.allies === 0) {
+      const mode = st.mode;
+      const lj = E86.lastJudge(rng, mode);
+      if (lj.success) { setReels([8, 6, 8], true); densupHit(true); }
+      else {
+        log(lj.occur ? 'LAST JUDGE失敗' : '味方全滅');
+        $('msg').textContent = lj.occur ? 'LAST JUDGE失敗' : '味方全滅…';
+        endChain();
+      }
+    }
+    return false;
+  }
+  // キリヤ血戦完走時の動画（YouTube公式の埋め込みプレーヤー）
+  const MOVIE_ID = 'dfOsUNxc2Xg';
+  let movieResume = false;
+  function openMovie() {
+    movieResume = st.auto;
+    if (st.auto) setAuto(false);
+    $('movieFrame').innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + MOVIE_ID +
+      '?autoplay=1&playsinline=1&rel=0" title="キリヤ血戦 完全撃破" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+    $('movie').classList.add('on');
+  }
+  function closeMovie() {
+    $('movie').classList.remove('on');
+    $('movieFrame').innerHTML = '';
+    if (movieResume) setAuto(true);
+  }
+  $('movieClose').addEventListener('click', closeMovie);
+  $('movie').addEventListener('click', (e) => { if (e.target === $('movie')) closeMovie(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('movie').classList.contains('on')) closeMovie(); });
+  let cutTimer = null;
+  function cutin(type, key, text, sub, dur) {
+    const c = $('cutin'), band = c.querySelector('.band'), panel = $('playPanel');
+    clearTimeout(cutTimer);
+    c.className = 'cutin';
+    panel.classList.remove('shake');
+    void c.offsetWidth;
+    band.innerHTML = '';
+    const big0 = ['ichigeki', 'kfull', 'kintro', 'climax', 'ichiY', 'fredp'].includes(type);
+    const keys = [].concat(key);
+    if (big0 && keys.length > 1) {
+      const row = document.createElement('div'); row.className = 'vsrow';
+      keys.forEach((k, i) => { if (i) { const v = document.createElement('b'); v.textContent = 'VS'; row.appendChild(v); } row.appendChild(pic(k)); });
+      band.appendChild(row);
+    } else keys.forEach((k) => band.appendChild(pic(k)));
+    const box = big0 ? band : document.createElement('div');
+    if (!big0) { box.className = 'tbox'; band.appendChild(box); }
+    const t = document.createElement('div'); t.className = 'txt'; t.textContent = text; box.appendChild(t);
+    if (sub) { const s2 = document.createElement('div'); s2.className = 'sub2'; s2.textContent = sub; box.appendChild(s2); }
+    c.className = 'cutin on ' + type;
+    const big = type === 'ichigeki' || type === 'kfull' || type === 'kintro';
+    if (type === 'ichigeki' || type === 'kfull') panel.classList.add('shake');
+    if (type === 'climax' || type === 'ichiY') panel.classList.add('shake');
+    cutTimer = setTimeout(() => { c.className = 'cutin'; panel.classList.remove('shake'); }, dur || (big ? 1500 : type[0] === 'k' ? 1000 : 650));
+  }
+  function cutinsOn() { return !(st.auto && Number($('pSpeed').value) >= 5); }
+  let timer = null;
+  function setAuto(on) {
+    st.auto = on;
+    $('btnAuto').textContent = on ? '停止' : 'オート';
+    $('btnAuto').classList.toggle('primary', on);
+    $('btnStep').disabled = on;
+    clearTimeout(timer);
+    if (on) tick();
+  }
+  async function tick() {
+    if (!st.auto) return;
+    const sp = Number($('pSpeed').value);
+    const wasNormal = st.mode === 'normal';
+    const per = sp >= 5 ? (wasNormal ? 50 : 1) : 1;
+    let first = false;
+    for (let i = 0; i < per && !first; i++) {
+      first = await step();
+      if (!st.auto) break;
+      if (st.mode !== 'normal' && wasNormal) break;
+    }
+    render();
+    if (first && $('pStop').checked) { setAuto(false); return; }
+    const delay = [0, 400, 180, 60, 15, 0][sp];
+    const kiriyaNow = st.mode === 'kiriya' || st.kiriyaShow;
+    if (sp < 5 && st.lastFlag && st.lastFlag !== 'none') {
+      const wait = st.lastFlag === 'ichigeki' ? 1700 : st.lastFlag === 'kiriya' ? 2400 : Math.max(delay, 750);
+      st.lastFlag = null;
+      timer = setTimeout(tick, st.justEnded ? Math.max(wait, 2000) : wait);
+      st.justEnded = false;
+      return;
+    }
+    st.lastFlag = null;
+    if (st.justEnded) { st.justEnded = false; timer = setTimeout(tick, 2000); return; }
+    timer = setTimeout(tick, first ? 900 : kiriyaNow ? Math.max(delay, 700) : delay);
+  }
+  $('btnStep').addEventListener('click', async () => {
+    if (st.busy) { fastForward(); return; }
+    st.busy = true;
+    $('btnStep').classList.add('busy');
+    await step();
+    st.busy = false;
+    $('btnStep').classList.remove('busy');
+    render();
+  });
+  $('btnAuto').addEventListener('click', () => setAuto(!st.auto));
+  $('btnReset').addEventListener('click', () => { setAuto(false); reset(); });
+  reset();
+
+  // ================= 大量試行 =================
+  function bars(rows, opts) {
+    const max = Math.max(...rows.map((r) => r.v), 1e-9);
+    return '<div class="bars">' + rows.map((r) =>
+      '<div class="bar"><span>' + r.k + '</span><div class="track"><div class="fill' + (r.pos ? ' pos' : '') +
+      '" style="width:' + (r.v / max * 100).toFixed(1) + '%"></div></div><span class="p">' + pct(r.v, 1) + '</span></div>').join('') + '</div>';
+  }
+  const later = () => new Promise((r) => setTimeout(r, 0));
+  let running = false;
+  $('btnRun').addEventListener('click', async () => {
+    if (running) return;
+    running = true;
+    $('btnRun').disabled = true;
+    const opts = { spinsPer1000: Math.max(12.5, Number($('bRate').value) || 18), exchangeYen: Number($('bYen').value) || 4 };
+    const HITS = Math.max(1000, Number($('bHits').value) || 1000000);
+    const SPINS = Math.max(100, Number($('bSpins').value) || 2000);
+    const PLAYERS = Math.max(100, Number($('bPlayers').value) || 10000);
+    const r = E86.makeRng($('bSeed').value);
+    const total = HITS + PLAYERS;
+    let done = 0;
+    const prog = () => { $('prog').style.width = (done / total * 100).toFixed(1) + '%'; };
+
+    let pay = 0, chall = 0, chWin = 0, ltRuns = 0, kiriya = 0, kiriyaPay = 0, premium = 0, chainSum = 0;
+    const chain = new Map();
+    let ltBattles = 0, ltWins = 0, chBattles = 0, chWins = 0;
+    const CH = 20000;
+    for (let i = 0; i < HITS; i += CH) {
+      for (let j = i; j < Math.min(HITS, i + CH); j++) {
+        const x = E86.runFirstHit(r, opts);
+        pay += x.payout;
+        if (x.enteredChallenge) { chall++; chBattles++; if (x.challengeWin) { chWin++; chWins++; } }
+        if (x.heso === 'PREMIUM') premium++;
+        const ltB = x.densupHits - (x.challengeWin ? 1 : 0); // Op86中の勝ち数
+        const ltEntered = x.enteredLT;
+        if (ltEntered) { ltBattles += ltB + 1; ltWins += ltB; }
+        kiriya += x.kiriya;
+        for (const p of x.kiriyaPayouts) kiriyaPay += p;
+        chain.set(x.chain, (chain.get(x.chain) || 0) + 1);
+        chainSum += x.chain;
+      }
+      done = Math.min(HITS, i + CH); prog(); await later();
+    }
+    const res = [];
+    let wins = 0, sumYen = 0, comps = 0;
+    const PC = 200;
+    for (let p = 0; p < PLAYERS; p += PC) {
+      for (let q = p; q < Math.min(PLAYERS, p + PC); q++) {
+        const s = E86.runSession(r, SPINS, opts);
+        res.push(s.yen); sumYen += s.yen; if (s.yen > 0) wins++; if (s.completed) comps++;
+      }
+      done = HITS + Math.min(PLAYERS, p + PC); prog(); await later();
+    }
+    res.sort((a, b) => a - b);
+    const qt = (x) => res[Math.min(res.length - 1, Math.floor(res.length * x))];
+    const th = E86.theory(opts);
+    const avg = sumYen / PLAYERS;
+
+    const chainRows = [];
+    let over = 0;
+    for (const [k, v] of [...chain.entries()].sort((a, b) => a[0] - b[0])) {
+      if (k >= 11) over += v; else chainRows.push({ k: k + '連', v: v / HITS });
+    }
+    chainRows.push({ k: '11連以上', v: over / HITS });
+
+    const step = Math.max(10000, Math.ceil((qt(0.98) - qt(0.02)) / 12 / 10000) * 10000);
+    const lo = Math.floor(qt(0.01) / step) * step;
+    const hist = new Map();
+    for (const y of res) {
+      let b = Math.floor((y - lo) / step);
+      b = Math.max(0, Math.min(14, b));
+      hist.set(b, (hist.get(b) || 0) + 1);
+    }
+    const histRows = [];
+    for (let b = 0; b <= 14; b++) {
+      if (!hist.has(b)) continue;
+      const from = lo + b * step;
+      const lab = b === 0 ? (from + step) / 10000 + '万未満' : (from / 10000).toFixed(0) + '万' + (b === 14 ? '以上' : '〜');
+      histRows.push({ k: lab, v: hist.get(b) / PLAYERS, pos: from >= 0 });
+    }
+
+    $('bOut').innerHTML =
+      '<div class="panel"><h2>スペックの再現度（初当り ' + fmt(HITS) + '回）</h2><table>' +
+      '<tr><th>項目</th><th class="n">公表・理論</th><th class="n">試行結果</th></tr>' +
+      '<tr><td>突破チャレンジ突入率</td><td class="n">54.5%</td><td class="n">' + pct(chall / HITS) + '</td></tr>' +
+      '<tr><td>突破率</td><td class="n">約55%</td><td class="n">' + pct(chWins / Math.max(1, chBattles)) + '</td></tr>' +
+      '<tr><td>Operation86継続率</td><td class="n">約79%</td><td class="n">' + pct(ltWins / Math.max(1, ltBattles)) + '</td></tr>' +
+      '<tr><td>LT直行（全回転）</td><td class="n">0.5%</td><td class="n">' + pct(premium / HITS) + '</td></tr>' +
+      '<tr><td>キリヤ血戦の平均総出玉</td><td class="n">' + fmt(th.kiriyaTotal) + '個</td><td class="n">' + fmt(kiriyaPay / Math.max(1, kiriya)) + '個</td></tr>' +
+      '<tr><td>初当り1回の期待払い出し</td><td class="n">' + fmt(th.vFirst) + '個</td><td class="n">' + fmt(pay / HITS) + '個</td></tr>' +
+      '<tr><td>平均連チャン数（初当り含む）</td><td class="n"></td><td class="n">' + (chainSum / HITS).toFixed(2) + '連</td></tr>' +
+      '<tr><td>等価ボーダー</td><td class="n" colspan="2">' + th.border.toFixed(1) + '回/1000円</td></tr>' +
+      '</table></div>' +
+      '<div class="panel"><h2>連チャン数の分布</h2>' + bars(chainRows) + '</div>' +
+      '<div class="panel"><h2>収支（' + fmt(SPINS) + '回転 × ' + fmt(PLAYERS) + '人・' + opts.spinsPer1000 + '回/1000円）</h2><table>' +
+      '<tr><td>平均収支</td><td class="n ' + (avg >= 0 ? 'plus' : 'minus') + '">' + yen(avg) + '</td></tr>' +
+      '<tr><td>1回転あたりの期待値</td><td class="n">' + (avg / SPINS).toFixed(2) + '円</td></tr>' +
+      '<tr><td>勝率</td><td class="n">' + pct(wins / PLAYERS, 1) + '</td></tr>' +
+      '<tr><td>コンプリート（MY95,000発）到達</td><td class="n">' + pct(comps / PLAYERS, 2) + '</td></tr>' +
+      '<tr><td>下位10% / 中央値 / 上位10%</td><td class="n">' + yen(qt(0.1)) + ' / ' + yen(qt(0.5)) + ' / ' + yen(qt(0.9)) + '</td></tr>' +
+      '</table><div style="margin-top:12px">' + bars(histRows) + '</div></div>';
+    $('prog').style.width = '100%';
+    running = false;
+    $('btnRun').disabled = false;
+  });
+
+  // ================= スペック表 =================
+  const D = E86.DERIVED;
+  const rows = [
+    ['通常時大当り確率', '1/239.1'],
+    ['ヘソ振り分け', '4500個→Operation86 0.5% / 300個→突破チャレンジ 54.5% / 300個→通常 45.0%'],
+    ['電チュー振り分け', '1500個 70% / 300個 30%（突破チャレンジ・Operation86共通）'],
+    ['フラグ抽選', 'JUDGEMENT入賞ごと：攻撃 1/3.5・被弾 1/3.5・ハズレ 3/7'],
+    ['一撃フラグ', '攻撃フラグ当選時の1/32（入賞あたり1/112）'],
+    ['味方 / 敵', '味方5人 / 敵5機（突破チャレンジ）・3機（Operation86）'],
+    ['バトル直撃勝率', '突破 ' + pct(D.challenge.direct) + ' / 継続 ' + pct(D.op86.direct)],
+    ['LAST JUDGE', '成功29% / 発生率（逆算）突破 ' + pct(D.challenge.lastJudgeOccur) + '・継続 ' + pct(D.op86.lastJudgeOccur)],
+    ['キリヤ血戦', '1500個当選時の30%。1戦目勝利保証・2戦目以降70%・最大5戦'],
+    ['上乗せ', '1〜4戦目：300個 30% / 1500個 70%。5戦目：4500個 30% / 4800個 70%'],
+    ['コンプリート機能', 'MY（最も凹んだ所からの最大差玉）95,000発で打ち止め。残り5,000発から液晶に残り発数を表示'],
+    ['スタサポ', '1段目1/2 → 2段目1/10でヘソ直行（約20発に1回・250発で約12.5回転）'],
+    ['リーチ', 'ハズレ時のリーチ率は約1.2%（リーチ全体の信頼度は約26%）'],
+    ['リーチ信頼度', 'ノーマル0.01%・忘れません9.8%・シナリオ50.3%・バトル40%（推定）・クライマックス71.5%・全回転100%'],
+    ['予告信頼度', '我らが死神予告79.8%（一撃パターン88.7%）・シン＆レーナ予告78.6%・ヒロイン登場88.3%'],
+    ['先バレ', '86MODE 47.7%／シン 1段のみ3.5%・1→2段47.7%／レーナ 青27.9%・緑39.9%・紫60.8%・赤90.6%・虹確定／フレデリカ 告知21.5%・プレミアム確定／シン＆レーナ 1段のみ3.1%・青27.5%・緑39.2%・紫60.1%・赤90.3%・虹確定（なな徹調べ。出現率は推定）'],
+    ['保留信頼度', '金93.1%・赤73.2%・緑20%・青8%（緑・青は推定）・虹100%'],
+    ['ギアバイブ', '通常91.1%・UP96.9%・超UP大当り濃厚（出現率は推定）'],
+  ];
+  $('specTable').innerHTML = rows.map((r) => '<tr><th style="width:30%">' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('');
+})();
+</script>
+</body>
+</html>
