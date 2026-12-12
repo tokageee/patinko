@@ -82,6 +82,25 @@
   select { background: #0c0e12; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 14px; }
   button.auto.on { background: var(--ok); border-color: var(--ok); color: #0f1115; font-weight: 700; }
   .derived { font-size: 12px; color: var(--muted); grid-column: 1 / -1; margin-top: -4px; }
+  /* 設定：普段は1行の要約だけ。開くと3列に並べて縦の長さを抑える */
+  details.settings { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  details.settings > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px;
+    flex-wrap: wrap; padding: 12px 16px; border-radius: 10px; }
+  details.settings > summary::-webkit-details-marker { display: none; }
+  details.settings > summary:hover { background: #1d212a; }
+  details.settings > summary .ttl { font-size: 15px; font-weight: 600; color: var(--muted); }
+  details.settings > summary .ttl::before { content: '▸'; display: inline-block; margin-right: 6px; transition: transform .15s; }
+  details.settings[open] > summary .ttl::before { transform: rotate(90deg); }
+  details.settings > summary .sum { font-size: 13px; font-variant-numeric: tabular-nums; }
+  details.settings > summary .sum .lo { color: var(--rush); }
+  details.settings > summary .sum .hi { color: var(--high); }
+  details.settings > summary .tog { margin-left: auto; font-size: 12px; color: var(--muted); border: 1px solid var(--line);
+    border-radius: 6px; padding: 3px 10px; }
+  details.settings[open] > summary { border-bottom: 1px solid var(--line); border-radius: 10px 10px 0 0; }
+  .settings-body { padding: 0 16px 16px; }
+  .settings-cols { display: grid; gap: 0 24px; grid-template-columns: 1fr 1fr 1fr; }
+  @media (max-width: 800px) { .settings-cols { grid-template-columns: 1fr; } }
+  .settings-cols .params { margin-top: 16px; align-self: start; }
 </style>
 </head>
 <body>
@@ -90,8 +109,14 @@
   <div class="sub">e ソードアート・オンライン 閃光の軌跡型のSTです。下位RUSH（ST50回＋残り保留4個）と上位RUSH（ST115回＋残り保留4個）を1回転ずつ回します。ST中も残り保留でも当たらなければ終了。</div>
 
   <div class="grid">
-    <section>
-      <h2>設定</h2>
+    <details class="settings full" id="settingsBox">
+      <summary>
+        <span class="ttl">設定</span>
+        <span class="sum" id="setSum"></span>
+        <span class="tog" id="setTog">開く</span>
+      </summary>
+      <div class="settings-body">
+      <div class="settings-cols">
       <div class="params">
         <label for="pRushLow">下位RUSHの継続率 (%)</label><input id="pRushLow" type="number" min="0" max="100" step="0.1" value="60">
         <label for="stLow">下位RUSHのST回数</label><input id="stLow" type="number" min="0" step="1" value="50">
@@ -101,11 +126,15 @@
         <div class="derived" id="dHigh"></div>
         <label for="hold">残り保留（個）</label><input id="hold" type="number" min="0" max="8" step="1" value="4">
       </div>
-
+      <div>
       <h3 class="low">下位 RUSH 当たり時の振り分け</h3>
       <table class="dist"><thead><tr><th>内容</th><th>割合 %</th><th>出玉</th></tr></thead><tbody id="distLow"></tbody></table>
+      </div>
+      <div>
       <h3 class="high">上位 RUSH 当たり時の振り分け</h3>
       <table class="dist"><thead><tr><th>内容</th><th>割合 %</th><th>出玉</th></tr></thead><tbody id="distHigh"></tbody></table>
+      </div>
+      </div>
       <div class="warn" id="distWarn"></div>
 
       <div class="flow">
@@ -114,9 +143,10 @@
         <b>次回濃厚</b>：電サポ「次回まで」。当たるまで回転数の上限なし<br>
         ※1回転あたりの確率は、継続率とST回数＋残り保留から逆算しています（継続率は元の設定のまま）
       </div>
-    </section>
+      </div>
+    </details>
 
-    <section>
+    <section class="full">
       <h2>1回転ずつ回す</h2>
       <div id="stateBox" class="state normal">
         <div class="name" id="stateName">下位RUSH</div>
@@ -287,6 +317,10 @@ const TIER = { low: '下位', high: '上位' };
 function render() {
   const p = P();
   $('distWarn').textContent = p.ok ? '' : '振り分けの合計が100%を超えています';
+  $('setSum').innerHTML =
+    `<span class="lo">下位 ${+(p.rush.low * 100).toFixed(2)}%・ST${p.st.low}</span> ／ ` +
+    `<span class="hi">上位 ${+(p.rush.high * 100).toFixed(2)}%・ST${p.st.high}</span> ／ 保留${p.hold}個` +
+    (p.ok ? '' : ' <span style="color:var(--rush)">⚠ 振り分けが100%超</span>');
   for (const tier of ['low', 'high']) {
     const restRow = DIST[tier].find(o => o.rest);
     const r = p.dist[tier].find(x => x.rest);
@@ -427,11 +461,19 @@ $('btnToEnd').onclick = () => runUntil(() => false);
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
   if (e.code === 'KeyA') { e.preventDefault(); toggleAuto(); return; }
-  if (e.target.tagName === 'BUTTON') return;
+  if (e.target.tagName === 'BUTTON' || e.target.tagName === 'SUMMARY') return;
   if (e.code === 'Space') { e.preventDefault(); drawOnce(false); render(); }
   else if (e.code === 'Enter') { e.preventDefault(); if (!s.over) runUntil(r => !r.miss); }
 });
 document.querySelectorAll('input').forEach(i => i.addEventListener('input', render));
+// 設定パネルの開閉状態を記憶（初回は閉じた状態）
+{
+  const box = $('settingsBox'), KEY = 'lightningrush.settingsOpen';
+  try { box.open = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  const sync = () => { $('setTog').textContent = box.open ? '閉じる' : '開く'; };
+  box.addEventListener('toggle', () => { sync(); try { localStorage.setItem(KEY, box.open ? '1' : '0'); } catch (e) {} });
+  sync();
+}
 
 // ---------- 理論値 ----------
 // 状態 (tier, 次回までか) ごとに、ゲーム終了までの期待 当たり回数 H / 出玉 V / 回転数 D / 上位突入回数 U を反復計算
